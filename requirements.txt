@@ -1,0 +1,6 @@
+numpy
+pandas
+psycopg2-binary
+pyarrow
+scipy
+pytest

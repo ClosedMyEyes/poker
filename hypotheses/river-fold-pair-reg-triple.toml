@@ -1,0 +1,34 @@
+claim = "Fold one-pair hands when a regular bets flop, turn and river"
+play = "river.fold_one_pair"
+evidence = "observed"
+direction = "positive"
+
+[filter]
+villain_pool = ["reg"]
+line = ["villain-villain"]
+
+[discovery]
+n = 5798
+players = 2474
+per_100 = 0.03709
+gain_per_occ_bb = 5.20785
+bb100 = 0.19314
+lo = 0.14732
+hi = 0.23896
+se100 = 0.02338
+top_player_share = 0.01814
+p = 1.44e-16
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 2545
+bb100 = 0.2063
+lo = 0.1444
+hi = 0.2682
+
+[discovery.tiers."NL50-100"]
+n = 3253
+bb100 = 0.182
+lo = 0.116
+hi = 0.2481

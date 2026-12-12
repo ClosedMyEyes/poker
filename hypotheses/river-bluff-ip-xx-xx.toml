@@ -1,0 +1,33 @@
+claim = "Same bluff after x/x flop, x/x turn"
+play = "river.bluff_ip_medium"
+evidence = "modelled"
+direction = "positive"
+
+[filter]
+line = ["xx-xx"]
+
+[discovery]
+n = 47559
+players = 20791
+per_100 = 0.30421
+gain_per_occ_bb = 0.84390
+bb100 = 0.25673
+lo = 0.22920
+hi = 0.28425
+se100 = 0.01404
+top_player_share = 0.02405
+p = 1.21e-74
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 24606
+bb100 = 0.3521
+lo = 0.3097
+hi = 0.3946
+
+[discovery.tiers."NL50-100"]
+n = 22953
+bb100 = 0.1915
+lo = 0.1559
+hi = 0.2271

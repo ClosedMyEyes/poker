@@ -1,0 +1,32 @@
+claim = "River, in position, they check to you: bet 41-80% pot with no pair instead of checking back"
+play = "river.bluff_ip_medium"
+evidence = "modelled"
+direction = "positive"
+
+[filter]
+
+[discovery]
+n = 95858
+players = 37163
+per_100 = 0.61316
+gain_per_occ_bb = 1.06213
+bb100 = 0.65125
+lo = 0.58595
+hi = 0.71656
+se100 = 0.03332
+top_player_share = 0.03595
+p = 4.47e-85
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 46464
+bb100 = 0.7949
+lo = 0.7054
+hi = 0.8844
+
+[discovery.tiers."NL50-100"]
+n = 49394
+bb100 = 0.555
+lo = 0.4625
+hi = 0.6475

@@ -1,0 +1,33 @@
+claim = "Fold one-pair hands to river bets over 120% pot"
+play = "river.fold_one_pair"
+evidence = "observed"
+direction = "positive"
+
+[filter]
+size = ["overbet"]
+
+[discovery]
+n = 3748
+players = 2513
+per_100 = 0.02397
+gain_per_occ_bb = 6.24754
+bb100 = 0.14978
+lo = 0.10910
+hi = 0.19046
+se100 = 0.02076
+top_player_share = 0.03089
+p = 5.36e-13
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 1595
+bb100 = 0.149
+lo = 0.0937
+hi = 0.2044
+
+[discovery.tiers."NL50-100"]
+n = 2153
+bb100 = 0.1504
+lo = 0.0917
+hi = 0.2091

@@ -52,6 +52,12 @@ def _connect(psycopg2, ext, c, dbname):
                             passfile=str(PGPASS), gssencmode="disable", sslmode="disable",
                             connect_timeout=15)
     conn.set_session(readonly=True)      # this project never writes to a PT4 database
+    with conn.cursor() as cur:
+        # Cursors are planned for their first 10% of rows, which here means hours of random disk reads.
+        # These pulls want every row, so plan for whole-table scans.
+        cur.execute("SET cursor_tuple_fraction = 1; SET enable_nestloop = off; SET enable_indexscan = off; "
+                    "SET enable_bitmapscan = off; SET work_mem = '256MB'")
+    conn.commit()
     return conn
 
 

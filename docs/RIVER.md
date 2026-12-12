@@ -1,6 +1,6 @@
 # River findings
 
-Discovery data only: 588,706 heads-up rivers with a bet or an in-position check-back, NL5 to NL100, 15.6 million player-hands, December 2024 to February 2025, after rake. Seven claims from this page were then tested on later hands and passed, see the [playbook](PLAYBOOK.md).
+Discovery data only: 588,706 heads-up rivers with a bet or an in-position check-back, NL5 to NL100, 15.6 million player-hands, December 2024 to February 2025, after rake. Seven claims from this page were then tested on the holdout hands and passed, see the [playbook](PLAYBOOK.md).
 
 ## The pool folds the river too much
 

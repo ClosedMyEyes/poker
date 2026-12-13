@@ -11,3 +11,4 @@ host = "127.0.0.1"
 port = 5433
 user = "postgres"
 dbname = "PT4_2026_12_11_172712"
+exam_from = ""         # hands from this date on stay closed until the final exam, e.g. "2025-03-20". Set once the import is finished.

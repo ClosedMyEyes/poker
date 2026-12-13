@@ -12,6 +12,7 @@ GROUP BY chps.id_player, cl.amt_bb
 """
 
 MIN_HANDS = 300
+POOLS = ("reg", "loose_passive", "fish", "nit", "unknown")
 
 
 def stake_name(bb):
@@ -32,9 +33,11 @@ def pools(players):
     return t["pool"]
 
 
-def player_hands(players, where):
-    """Player-hands dealt at the stakes a filter covers."""
+def player_hands(players, where, who="all"):
+    """Hands dealt at the stakes a filter covers, to every player or to one pool."""
     p = players.assign(stake=stake_name(players["amt_bb"]), tier=stake_tier(players["amt_bb"]))
+    if who != "all":
+        p = p[(p["pool"] if "pool" in p else p["id_player"].map(pools(players))) == who]
     for dim, col in (("stake", "stake"), ("stake_tier", "tier")):
         if dim in where:
             p = p[p[col].isin(where[dim])]

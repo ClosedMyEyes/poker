@@ -6,7 +6,7 @@ import pandas as pd
 from scipy.stats import chi2
 
 from .modules import river
-from .play import select
+from .play import seat, select
 from .players import player_hands
 from .stats import bh, summarise
 
@@ -22,80 +22,72 @@ def get_play(name):
     return MODULES[mod], MODULES[mod].PLAYS[play]
 
 
-def evaluate(play, view, players, flt):
-    rows = play.gains(select(view, flt))
+def evaluate(rows, players, flt, who="reg"):
+    """Gain of one slice of scored rows, per 100 hands dealt to the kind of player in hero's seat."""
+    rows = seat(select(rows, flt), who)
     if rows.empty or not rows["is_occ"].any():
         return None
-    return summarise(rows, player_hands(players, flt))
+    return summarise(rows, player_hands(players, flt, who))
 
 
-def stability(play, sub, sign):
-    """Does the sign hold in older and newer hands, two random halves of the players, and each stake tier?
-    Takes the rows of one slice. Cuts with under 100 occurrences are skipped."""
-    old = sub["date"] <= sub["date"].median()
-    half = sub["id_player"] % 2 == 0
+def stability(rows, sign):
+    """Does the sign hold in older and newer hands, two random halves of the villains, and each stake tier?
+    Cuts with under 100 occurrences are skipped."""
+    old = rows["date"] <= rows["date"].median()
+    half = rows["villain"] % 2 == 0
     cuts = {"older": old, "newer": ~old, "players A": half, "players B": ~half}
-    tiers = sorted(sub["stake_tier"].unique())
+    tiers = sorted(rows["stake_tier"].unique())
     if len(tiers) > 1:
-        cuts.update({t: sub["stake_tier"] == t for t in tiers})
-    out = {}
-    for k, m in cuts.items():
-        rows = play.gains(sub[m])
-        if len(rows) and rows["is_occ"].sum() >= 100:
-            out[k] = bool(np.sign(rows["value"].sum()) == sign)
-    return out
+        cuts.update({t: rows["stake_tier"] == t for t in tiers})
+    return {k: bool(np.sign(rows.loc[m, "value"].sum()) == sign)
+            for k, m in cuts.items() if rows.loc[m, "is_occ"].sum() >= 100}
 
 
-def scan(name, h, players, depth=2, min_n=300):
-    """All slices up to `depth` dimensions deep. q is the false discovery rate over the whole scan."""
-    _, play = get_play(name)
-    view = play.view(h)
-    for d in play.dims:
-        view[d] = view[d].astype("category")
-    codes = {d: view[d].cat.codes.to_numpy() for d in play.dims}
-    if play.rowwise:                      # gains can be computed once and cut up
-        view = play.gains(view)
-        codes = {d: view[d].cat.codes.to_numpy() for d in play.dims}
-    hands = {(): player_hands(players, {})}
-    res = []
+def slices(rows, dims, depth, min_n):
+    """(filter, rows) for every combination of up to `depth` dimensions with at least min_n occurrences."""
+    code = {d: rows[d].astype("category").cat for d in dims}
+    occ = rows["is_occ"].to_numpy(bool)
     for k in range(depth + 1):
-        for ds in combinations(play.dims, k):
-            sizes = view.groupby(list(ds), observed=True).size() if ds else pd.Series({(): len(view)})
-            for key in sizes.index[sizes >= min_n]:
+        for ds in combinations(dims, k):
+            if not ds:
+                groups = {(): np.arange(len(rows))}
+            else:
+                groups = rows.groupby([code[d].codes.to_numpy() for d in ds]).indices
+            for key, idx in groups.items():
                 key = key if isinstance(key, tuple) else (key,)
-                flt = {d: [v] for d, v in zip(ds, key)}
-                mask = np.ones(len(view), bool)
-                for d, v in zip(ds, key):
-                    mask &= codes[d] == view[d].cat.categories.get_loc(v)
-                sub = view[mask]
-                rows = sub if play.rowwise else play.gains(sub)
-                if not len(rows) or rows["is_occ"].sum() < min_n:
-                    continue
-                tier = tuple(flt.get("stake_tier", ()))
-                if tier not in hands:
-                    hands[tier] = player_hands(players, flt)
-                res.append({"slice": " & ".join(f"{d}={v}" for d, v in zip(ds, key)) or "ALL", "_mask": mask,
-                            **summarise(rows, hands[tier])})
+                if min(key, default=0) >= 0 and occ[idx].sum() >= min_n:
+                    yield {d: [code[d].categories[c]] for d, c in zip(ds, key)}, rows.iloc[idx]
+
+
+def scan(play, rows, players, who="reg", depth=2, min_n=300):
+    """All slices up to `depth` dimensions deep. q is the false discovery rate over the whole scan."""
+    hands, res, kept = {}, [], []
+    for flt, sub in slices(seat(rows, who), play.dims, depth, min_n):
+        tier = tuple(flt.get("stake_tier", ()))
+        if tier not in hands:
+            hands[tier] = player_hands(players, flt, who)
+        res.append({"slice": " & ".join(f"{d}={v[0]}" for d, v in flt.items()) or "ALL", "filter": flt,
+                    **summarise(sub, hands[tier])})
+        kept.append(sub)
     t = pd.DataFrame(res)
     if t.empty:
         return t
     t["q"], t["slices_tested"] = bh(t["p"]), len(t)
-    stab = [stability(play, view[r["_mask"]], np.sign(r["bb100"])) if r["q"] < 0.05 else {} for _, r in t.iterrows()]
+    stab = [stability(sub, np.sign(b)) if q < 0.05 else {} for sub, b, q in zip(kept, t["bb100"], t["q"])]
     t["stable"] = [f"{sum(s.values())}/{len(s)}" if s else "" for s in stab]
-    return t.sort_values("bb100", ascending=False).drop(columns="_mask").reset_index(drop=True)
+    return t.sort_values("bb100", ascending=False).reset_index(drop=True)
 
 
-def compare(name, h, players, by, flt):
+def compare(rows, players, by, flt, who="reg"):
     """One row per value of `by`, and a test of whether the gain really differs between them.
-    For stakes each row is per 100 hands at that stake. For anything else rows share one denominator."""
-    _, play = get_play(name)
-    view = select(play.view(h), flt)
-    res = []
-    for v in sorted(view[by].dropna().unique()):
-        rows = play.gains(view[view[by] == v])
-        if len(rows) and rows["is_occ"].any():
+    For stakes and hero pools each row is per 100 hands dealt to that group. For anything else rows share one denominator."""
+    rows, res = select(rows, flt), []
+    for v in sorted(rows[by].dropna().unique()):
+        w = v if by == "hero_pool" else who
+        sub = seat(rows[rows[by] == v], w)
+        if sub["is_occ"].sum() > 1:
             den = {**flt, by: [v]} if by in ("stake", "stake_tier") else flt
-            res.append({by: v, **summarise(rows, player_hands(players, den))})
+            res.append({by: v, **summarise(sub, player_hands(players, den, w))})
     t = pd.DataFrame(res)
     w = 1 / t["se_occ"] ** 2
     ok = np.isfinite(w)

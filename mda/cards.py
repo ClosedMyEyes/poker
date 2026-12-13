@@ -6,6 +6,9 @@ Internally a card is (rank 0..12, suit 0..3).
 import math
 from collections import Counter
 
+import numpy as np
+import pandas as pd
+
 
 def decode(card_id):
     if card_id is None or (isinstance(card_id, float) and math.isnan(card_id)):
@@ -176,3 +179,27 @@ def river_texture(board):
     if river[0] > max(c[0] for c in turn):
         return "overcard"
     return "blank"
+
+
+def board_numbers(cards):
+    """Describe five-card boards in numbers, so that spots can be matched on them. `cards` is an
+    array of PT4 ids with one board per row, in the order they were dealt."""
+    c = np.asarray(cards, int) - 1
+    rank, suit = c % 13, c // 13
+    out = {}
+    for street, n in (("flop", 3), ("turn", 4), ("river", 5)):
+        r, s = rank[:, :n], suit[:, :n]
+        has = np.zeros((len(c), 14), int)                       # column 0 is the ace playing low
+        np.put_along_axis(has, r + 1, 1, axis=1)
+        has[:, 0] = has[:, 13]
+        out[f"b_suit_{street}"] = np.stack([(s == k).sum(1) for k in range(4)]).max(0)
+        out[f"b_straight_{street}"] = np.stack([has[:, a:a + 5].sum(1) for a in range(10)]).max(0)
+        out[f"b_paired_{street}"] = n - has[:, 1:].sum(1)
+    out["b_turn"], out["b_river"] = rank[:, 3], rank[:, 4]
+    out["b_river_over"] = (rank[:, 4] > rank[:, :4].max(1)).astype(int)
+    for k, r in enumerate(-np.sort(-rank, axis=1).T, 1):
+        out[f"b_rank{k}"] = r
+    return pd.DataFrame(out).astype("int8")
+
+
+BOARD = list(board_numbers([[1, 2, 3, 4, 5]]).columns)

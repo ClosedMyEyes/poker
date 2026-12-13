@@ -17,7 +17,7 @@ _holdout_open = False
 
 @contextmanager
 def open_holdout():
-    """Used only by registry.confirm. Nothing else may read the holdout."""
+    """Used only by registry.confirm and registry.exam. Nothing else may read the holdout."""
     global _holdout_open
     _holdout_open = True
     try:
@@ -123,7 +123,7 @@ def _read(role, name):
 
 
 def load(role, name):
-    """Hands ready for analysis. The holdout is only handed out inside `confirm`."""
+    """Hands ready for analysis. The holdout is only handed out inside `confirm` and `exam`."""
     guard(role)
     return _read(role, name)
 

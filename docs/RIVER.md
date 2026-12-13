@@ -1,42 +1,49 @@
 # River findings
 
-Discovery data only: 588,706 heads-up rivers with a bet or an in-position check-back, NL5 to NL100, 15.6 million player-hands, December 2024 to February 2025, after rake. Seven claims from this page were then tested on the holdout hands and passed, see the [playbook](PLAYBOOK.md).
+**Status: nothing here is confirmed yet.** The first version of this page used a method that was too generous (see [METHOD.md](METHOD.md)), and its seven claims are withdrawn until they are registered and tested again. The numbers below use the current method on an older extract of the discovery database: 665,563 heads-up rivers, NL5 to NL100, before rake. They will be replaced by a run on the full database.
 
-## The pool folds the river too much
+Gains are in bb per spot, for a typical regular in hero's seat, with 95% ranges.
 
-In position, checked to, holding no pair. Betting 41-80% pot instead of checking back, by what happened before:
+## Bluffing when checked to in position
 
-| Flop, then turn | n | Gain per spot | bb/100 (95% range) |
+Betting 41-80% pot with no pair instead of checking back: +0.70 (+0.44 to +0.96), n = 20,471. It does not work everywhere.
+
+| | n | Gain per spot | Points of fold rate to spare |
 |---|---|---|---|
-| x/x, x/x | 47,559 | 0.84 bb | +0.26 (+0.23 to +0.28) |
-| hero bet, x/x | 15,998 | 1.15 bb | +0.12 (+0.09 to +0.14) |
-| villain bet, x/x | 4,616 | 2.20 bb | +0.07 (+0.05 to +0.08) |
-| x/x, villain bet | 8,119 | 1.06 bb | +0.06 (+0.04 to +0.07) |
-| villain bet, villain bet | 2,088 | 3.95 bb | +0.05 (+0.04 to +0.07) |
-| x/x, hero bet | 6,678 | 0.86 bb | +0.04 (+0.02 to +0.05) |
-| hero bet, hero bet | 6,854 | 0.51 bb | +0.02 (-0.00 to +0.05) |
-| villain bet, hero bet | 1,420 | 0.41 bb | +0.00 (-0.01 to +0.01) |
+| **Line** (flop, then turn) | | | |
+| x/x, x/x | 10,020 | +0.87 (+0.63 to +1.11) | 9.0 |
+| villain bet, villain bet | 439 | +4.64 (+2.28 to +6.99) | 9.2 |
+| villain bet, x/x | 884 | +1.88 (+0.24 to +3.52) | 6.5 |
+| hero bet, x/x | 4,302 | +0.25 (-0.41 to +0.91) | 1.1 |
+| x/x, hero bet | 1,367 | +0.51 (-0.33 to +1.35) | 2.0 |
+| x/x, villain bet | 1,503 | +0.07 (-0.92 to +1.05) | 0.2 |
+| hero bet, hero bet | 1,549 | +0.11 (-1.30 to +1.51) | 0.2 |
+| **Villain** | | | |
+| regular | 6,841 | +1.68 (+1.20 to +2.17) | 7.4 |
+| loose-passive | 2,115 | +1.31 (+0.58 to +2.03) | 6.9 |
+| under 300 hands | 10,866 | -0.02 (-0.35 to +0.30) | -0.1 |
+| **River card** | | | |
+| overcard | 2,029 | +1.76 (+1.05 to +2.48) | 8.8 |
+| completes a flush | 3,429 | +1.15 (+0.61 to +1.69) | 5.8 |
+| pairs the board | 5,277 | -0.31 (-0.85 to +0.24) | -1.4 |
+| **Pot before the bet** | | | |
+| under 6 bb | 7,881 | +0.90 (+0.75 to +1.06) | 12.7 |
+| 6-12 bb | 6,103 | +0.48 (+0.18 to +0.78) | 3.3 |
+| 12-25 bb | 3,971 | +0.49 (-0.09 to +1.07) | 1.8 |
+| over 25 bb | 2,516 | +0.94 (-0.62 to +2.51) | 1.4 |
 
-All lines together: +0.65 (+0.59 to +0.72), n = 95,858. The lines where villain already called a turn bet are worth little.
+## Folding one pair
 
-**By stake** the gain shrinks as stakes rise, and the difference is unlikely to be chance (p = 0.0002): NL5 +1.03, NL10 +0.84, NL25 +0.71, NL50 +0.62, NL100 +0.53.
+Folding instead of calling helps the players who call too much. With a regular in the seat no size shows a gain, so there is nothing here yet for someone who plays like one.
 
-**By player** most of it comes from regulars: +0.51 of the +0.65.
-
-**Does the fold rate carry over to extra bluffs?** Cards villains turned over after hero checked back air say yes. After x/x, x/x they had no pair 66-67% of the time and top pair or better 6%. The fold rate re-estimated for those hands is slightly higher than the one used here in most lines, so the assumption is not flattering the result.
-
-## Overfolding helps in a few places and costs a lot elsewhere
-
-Replacing the pool's one-pair calls with folds:
-
-| River bet | n | bb/100 (95% range) |
+| River bet | Regular in the seat | Under 300 hands in the seat |
 |---|---|---|
-| over 120% | 3,748 | +0.15 (+0.11 to +0.19) |
-| 81-120% | 11,584 | +0.06 (-0.00 to +0.11) |
-| 41-80% | 45,556 | -1.00 (-1.09 to -0.91) |
-| up to 40% | 26,509 | -0.99 (-1.04 to -0.94) |
+| up to 40% | -9.28 (± 0.73), n = 5,428 | -5.71 (± 0.39), n = 18,813 |
+| 41-80% | -6.97 (± 0.71), n = 9,243 | -3.56 (± 0.39), n = 32,527 |
+| 81-120% | -4.73 (± 1.94), n = 2,272 | +0.90 (± 0.92), n = 8,310 |
+| over 120% | -1.89 (± 4.84), n = 560 | +6.49 (± 1.92), n = 2,932 |
 
-Second pair or worse also gains by folding to 81-120% bets: +0.08 (+0.05 to +0.12), n = 5,925. Stake makes no visible difference here. Against regulars alone, folding one pair gains +0.16 over all sizes. Against players with under 300 hands it loses 1.47.
+Against overbets the range for regulars still covers both a gain and a loss. It needs more hands.
 
 ## Correction to the first report
 

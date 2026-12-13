@@ -1,44 +1,50 @@
-"""Turn per-occurrence gains into bb/100 with honest uncertainty.
+"""Turn per-hand gains into bb/100 with honest uncertainty.
 
-A module hands over rows with
-  id_player  the population player whose habit is exploited (errors are clustered on this)
-  value      contribution to the total gain, in bb
-  infl       influence of the row on that total (equals value when the gain is observed directly)
-  is_occ     True for rows that are an occurrence of the spot
+A play hands over one row per hand it used, with
+  villain, hero  the two players (errors are clustered on both)
+  value          contribution to the total gain, in bb
+  is_occ         True for rows that are an occurrence of the spot
+  per_point      modelled plays only: bb lost if villain folded one percentage point less
 """
 import math
 
 import numpy as np
 import pandas as pd
-from scipy.stats import norm
+from scipy.stats import norm, t as student
 
 
-def wilson(k, n, z=1.96):
-    if n == 0:
-        return (np.nan, np.nan)
-    p, d = k / n, 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return (c - h, c + h)
+def _spread(x, groups):
+    """Variance of sum(x) when rows sharing a villain or a hero move together, and the number of players
+    it effectively rests on. One big regular can make 5,000 hands worth only a handful of players."""
+    sums = [np.bincount(g, weights=x) for g in groups]
+    squares = [(s ** 2).sum() for s in sums]
+    var = max(sum(squares) - (x ** 2).sum(), *squares)
+    eff = min((q ** 2 / (s ** 4).sum() if q > 0 else 1.0) for s, q in zip(sums, squares))
+    return var, eff
 
 
 def summarise(rows, player_hands, level=0.95):
-    """bb/100 = total gain / player-hands dealt x 100, with a player-clustered interval."""
-    n = int(rows["is_occ"].sum())
-    total = rows["value"].sum()
-    per_player = rows.groupby("id_player")["infl"].sum()
-    g = len(per_player)
-    se = math.sqrt((per_player ** 2).sum() * g / (g - 1)) if g > 1 else np.nan
-    # Share of the variance that comes from the single most influential player
-    top = (per_player ** 2).max() / (per_player ** 2).sum() if se and se > 0 else np.nan
-    z = total / se if se and se > 0 else np.nan
-    # Error of the gain per occurrence: same idea, but the number of occurrences is taken as given
-    occ = rows["is_occ"].groupby(rows["id_player"]).sum()
-    se_occ = math.sqrt(((per_player - occ * total / n) ** 2).sum() * g / (g - 1)) / n if g > 1 and n else np.nan
-    k, q = 100 / player_hands, norm.ppf(0.5 + level / 2)
-    return {"n": n, "players": g, "per_100": n * k, "gain_per_occ_bb": total / n if n else np.nan, "se_occ": se_occ,
-            "bb100": total * k, "lo": (total - q * se) * k, "hi": (total + q * se) * k,
-            "se100": se * k, "z": z, "p": 2 * norm.sf(abs(z)), "top_player_share": top}
+    """bb/100 = total gain / hands dealt x 100."""
+    value, occ = rows["value"].to_numpy(float), rows["is_occ"].to_numpy(bool)
+    groups = [pd.factorize(rows[c])[0] for c in ("villain", "hero")]
+    n, total = int(occ.sum()), value.sum()
+    var, eff = _spread(value, groups)
+    se, df = math.sqrt(var), max(eff - 1, 1)
+    per_occ = total / n if n else np.nan
+    se_occ = math.sqrt(_spread(value - np.where(occ, per_occ, 0), groups)[0]) / n if n else np.nan
+    k, q = 100 / player_hands, student.ppf(0.5 + level / 2, df)
+    z = total / se if se > 0 else np.nan
+    out = {"n": n, "players": int(rows["villain"].nunique()), "eff_players": eff, "per_100": n * k,
+           "gain_per_occ_bb": per_occ, "se_occ": se_occ, "bb100": total * k, "lo": (total - q * se) * k,
+           "hi": (total + q * se) * k, "se100": se * k, "df": df, "p": 2 * student.sf(abs(z), df)}
+    if "per_point" in rows:
+        out["margin_pts"] = total / rows["per_point"].sum()
+    return out
+
+
+def one_sided(r, sign):
+    """Chance of a result this good for the claim if it were worth nothing."""
+    return float(student.sf(sign * r["bb100"] / r["se100"], r["df"])) if r["se100"] > 0 else 1.0
 
 
 def bh(p):

@@ -2,5 +2,6 @@ numpy
 pandas
 psycopg2-binary
 pyarrow
+scikit-learn
 scipy
 pytest

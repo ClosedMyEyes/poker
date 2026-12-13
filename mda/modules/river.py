@@ -13,7 +13,8 @@ half a pot left is a half-pot bet.
 import numpy as np
 import pandas as pd
 
-from ..cards import TIER, classify, decode, river_texture
+from ..cards import BOARD, TIER, board_numbers, classify, decode, river_texture
+from ..matching import price
 from ..play import Play
 from ..players import pools, stake_name, stake_tier
 
@@ -85,7 +86,8 @@ def build(raw, players):
     h = h[h["r_bet"] | (h["ip"] & h["r_open_opp"] & (h["r_action"] == "X"))].drop_duplicates("id_hand")
 
     bb, pot = h["amt_bb"], h["pot_r"]
-    eff = h["r_bet_amt"].clip(upper=h[["r_eff_stack", "r_eff_stack_opp"]].min(axis=1))
+    stack = h[["r_eff_stack", "r_eff_stack_opp"]].min(axis=1)
+    eff = h["r_bet_amt"].clip(upper=stack)
     last = h["pf_aggressors"].str[-1:]
     n_aggr = h["pf_aggressors"].str.len()
     out = pd.DataFrame({
@@ -104,10 +106,12 @@ def build(raw, players):
         "actor_class": h["cls"], "opp_class": h["cls_opp"],
         "actor_won": h["won"], "opp_won": h["won_opp"],
         "size": pd.cut(100 * eff / pot, SIZE_BINS, labels=SIZES).astype(object).where(h["r_bet"]),
-        "depth": pd.cut(h["r_eff_stack"] / pot, [-1, 0.5, 1.5, np.inf],
+        "spr": stack / pot,
+        "depth": pd.cut(stack / pot, [-1, 0.5, 1.5, np.inf],
                         labels=["spr<0.5", "spr0.5-1.5", "spr>1.5"]).astype(object),
     })
     out["texture"] = [river_texture([decode(x) for x in r]) for r in h[board].itertuples(index=False)]
+    out[BOARD] = board_numbers(h[board]).to_numpy()
     pool = pools(players)
     for who in ("actor", "opp"):
         out[f"{who}_tier"] = out[f"{who}_class"].map(TIER)
@@ -122,9 +126,9 @@ def build(raw, players):
 def _hero_terms(h, villain):
     hero = "opp" if villain == "actor" else "actor"
     who = {villain: "villain", hero: "hero"}
-    v = h[["id_hand", "date", "stake", "stake_tier", "pot_type", "texture", "depth", "size", "bet", "response",
-           "pot_bb", "bet_bb", "rake_bb"]].copy()
-    v["id_player"] = h[villain]
+    v = h[["id_hand", "date", "stake", "stake_tier", "pot_type", "texture", "depth", "spr", "size", "bet", "response",
+           "pot_bb", "bet_bb", "rake_bb", *BOARD]].copy()
+    v["villain"], v["hero"] = h[villain], h[hero]
     v["villain_pool"], v["hero_pool"] = h[f"{villain}_pool"], h[f"{hero}_pool"]
     v["villain_ip"] = np.where(h["actor_ip"] == (villain == "actor"), "IP", "OOP")
     v["line"] = h["flop"].replace(who) + "-" + h["turn"].replace(who)      # e.g. xx-hero: checked flop, hero bet turn
@@ -150,67 +154,57 @@ def checked_to_ip(h):
 # Plays
 # ---------------------------------------------------------------------------
 
-def fold_instead_of_call(v, tiers):
+FACING_DIMS = ("stake_tier", "villain_pool", "villain_ip", "pot_type", "pfr", "line", "matchup", "texture", "depth", "size")
+CHECKED_DIMS = ("stake_tier", "villain_pool", "pot_type", "pfr", "line", "matchup", "texture", "depth", "pot_size")
+POT_BINS, POT_SIZES = [0, 6, 12, 25, np.inf], ["pot<6bb", "pot6-12bb", "pot12-25bb", "pot>25bb"]
+
+# Villains call a little more often when hero has air, because hero's value hands hold some of the cards
+# they would call with. `python -m mda.modules.river_checks` deals it out: 0.7 to 1.2 points. Charge 1.5.
+OWN_CARDS = 0.015
+
+
+def fold_instead_of_call(h, tiers):
     """Gain = what the call actually lost. Observed, because both hands are shown."""
-    s = v[v["hero_tier"].isin(tiers)]
+    s = facing_bet(h)
+    s = s[s["hero_tier"].isin(tiers)]
     net = s["pot_bb"] - s["rake_bb"]
     call = np.where(s["hero_won"] & s["villain_won"], net / 2, np.where(s["hero_won"], net + s["bet_bb"], -s["bet_bb"]))
-    return s.assign(value=-call, infl=-call, is_occ=True)
+    return s.assign(value=-call, is_occ=True)
 
 
-# Fold rates are measured in the most specific of these groups that still has MIN_BETS bets
-CELLS = (["pot_type", "line", "texture"], ["line", "texture"], ["line"], [])
-MIN_BETS = 50
+def bluff_instead_of_check_back(h, size):
+    """Villain checked, hero checked back with no pair. Gain = EV of betting `size` minus what the check won.
 
-
-def bluff_instead_of_check_back(v, size="medium"):
-    """Villain checked, hero checked back with air. Gain = EV of betting `size` minus what the check won.
-
-    Modelled: the fold rate comes from bets hero's side of the pool did make in the same kind of
-    spot, and a bluff that is not folded to is counted as losing the whole bet.
+    Modelled: the result of a bet comes from matching spots where hero's side did bet (see matching.py),
+    with the fold rate lowered for hero's own cards. A bluff that is not folded to loses the whole bet.
     """
-    checks = v[~v["bet"] & (v["hero_tier"] == "air")].reset_index(drop=True)
-    bets = v[v["bet"] & (v["size"] == size)].reset_index(drop=True)
-    u = np.where(bets["response"] == "F", 1 - bets["rake_bb"] / bets["pot_bb"], -bets["bet_bb"] / bets["pot_bb"])
-    ev, infl = np.full(len(checks), np.nan), np.zeros(len(bets))
-    pot = checks["pot_bb"].to_numpy()
-    for cell in CELLS:
-        todo = np.isnan(ev)
-        if not todo.any() or len(bets) < MIN_BETS:
-            break
-        code, k = np.zeros(len(checks) + len(bets), int), 1
-        for dim in cell:
-            part, seen = pd.factorize(pd.concat([checks[dim], bets[dim]], ignore_index=True))
-            code, k = code * len(seen) + part, k * len(seen)
-        ck, bk = code[:len(checks)], code[len(checks):]
-        nb = np.bincount(bk, minlength=k)
-        mean = np.bincount(bk, weights=u, minlength=k) / np.maximum(nb, 1)
-        use = todo & (nb[ck] >= MIN_BETS)
-        ev[use] = mean[ck[use]]
-        # Each bet moves its group's fold rate, which is applied to every check there
-        w = np.bincount(ck[use], weights=pot[use], minlength=k)
-        infl += (u - mean[bk]) * w[bk] / np.maximum(nb[bk], 1)
-    net = checks["pot_bb"] - checks["rake_bb"]
-    got = np.where(checks["hero_won"] & checks["villain_won"], net / 2, np.where(checks["hero_won"], net, 0))
-    checks["value"] = checks["infl"] = ev * pot - got
-    checks = checks[~np.isnan(ev)]
-    return pd.concat([checks.assign(is_occ=True), bets.assign(value=0.0, infl=infl, is_occ=False)], ignore_index=True)
-
-
-FACING_DIMS = ("stake_tier", "villain_pool", "villain_ip", "pot_type", "pfr", "line", "matchup", "texture", "depth", "size")
-CHECKED_DIMS = ("stake_tier", "villain_pool", "pot_type", "pfr", "line", "matchup", "texture", "depth")
+    v = checked_to_ip(h)
+    least = SIZE_BINS[SIZES.index(size)] / 100
+    v = v[(v["bet"] & (v["size"] == size)) | (~v["bet"] & (v["hero_tier"] == "air") & (v["spr"] > least))]
+    v = v.reset_index(drop=True)
+    pot, bet = v["pot_bb"], v["bet"].to_numpy()
+    v["log_pot"] = np.log(pot)
+    v["pot_size"] = pd.cut(pot, POT_BINS, labels=POT_SIZES).astype(object)
+    if not bet.any():
+        return v.assign(value=0.0, is_occ=False, per_point=0.0).iloc[:0]
+    net = pot - v["rake_bb"]
+    won = np.where(v["response"] == "F", net / pot, -v["bet_bb"] / pot)
+    kept = np.where(v["hero_won"] & v["villain_won"], net / 2, np.where(v["hero_won"], net, 0))
+    match_on = ["stake", "villain_pool", "hero_pool", "pot_type", "pfr", "line", "matchup", "texture", "log_pot", "spr", *BOARD]
+    frac = (v["bet_bb"] / pot)[bet].mean()
+    v["per_point"] = np.where(bet, 0.0, 0.01 * (1 + frac) * pot)       # cost of villain folding one point less
+    v["value"] = price(v, match_on, bet, won, pot, kept) - 100 * OWN_CARDS * v["per_point"]
+    v["is_occ"] = ~bet
+    return v[v["value"].notna()].reset_index(drop=True)
 
 
 def _fold(text, tiers):
-    return Play(text, facing_bet, lambda v: fold_instead_of_call(v, tiers), FACING_DIMS, "observed", rowwise=True)
+    return Play(text, lambda h: fold_instead_of_call(h, tiers), FACING_DIMS, "observed")
 
 
 def _bluff(pct, size):
-    def view(h):
-        v = checked_to_ip(h)
-        return v[(v["bet"] & (v["size"] == size)) | (~v["bet"] & (v["hero_tier"] == "air"))]
     return Play(f"In position, checked to on the river: bluff {pct} pot with no pair instead of checking back",
-                view, lambda v: bluff_instead_of_check_back(v, size), CHECKED_DIMS, "modelled")
+                lambda h: bluff_instead_of_check_back(h, size), CHECKED_DIMS, "modelled")
 
 
 PLAYS = {

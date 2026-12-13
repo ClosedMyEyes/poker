@@ -27,7 +27,7 @@ The evidence comes from 665,563 real heads-up rivers of the discovery database (
 | Cards stay hidden when a hand loses | Nothing to correct | Both hands are known in 100% of river showdowns |
 | A few players decide the result | Ranges are clustered on villain and hero, and widen when few players carry the result (`eff_players`) | |
 | Enough searching always finds something | False discovery control in the search, then a test on hands that were not searched | 1,000 claims worth exactly nothing, the ten best of each search: 2.1% were confirmed, 2.5% is allowed |
-| The winner of a search is partly luck | Holdout numbers replace discovery numbers, and "count on" is what gets used | Rehearsals with known gains, whole pool in the seat: search results 25-32% too high, confirmed ones 2-10% too high, "count on" about half the true gain |
+| The winner of a search is partly luck | Holdout numbers replace discovery numbers, and "count on" is what gets used | Rehearsals with known gains, whole pool in the seat: search results 25-32% too high, confirmed ones 2-10% too high, "count on" about half the true gain. For the river bluff with a regular in the seat: 3-4%, 0-2%, and again about half |
 | The same hands get tested until something passes | See the holdout rules | |
 | Overlapping plays are added up | The exam counts each hand once | |
 
@@ -49,7 +49,7 @@ The lock prevents accidents. It cannot stop someone from opening the holdout fil
 
 Most hands never show their cards, so a play may only be priced in one of these ways:
 
-- **Seen.** When the other option is folding, the result of continuing is known from money won, whatever the cards were. If regulars lose money on average by calling somewhere, that loss is the gain of folding.
+- **Money.** When the other option is folding, the result of continuing is known from money won, whatever the cards were. If regulars lose money on average by calling somewhere, that loss is the gain of folding.
 - **Floor.** A bluff counts as lost whenever it is not folded to, and it has to beat what the average checked hand wins in matching spots. A bluffing hand is weaker than that average, so the real gain is higher.
 - **Habit.** Players who take an action often are compared with players who rarely do, in matching spots, by money won. This also catches what happens on later streets.
 

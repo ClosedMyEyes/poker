@@ -1,0 +1,14 @@
+# Database locations. No passwords here: `python -m mda.setup_db` stores them in .secrets/ (git-ignored).
+
+[discovery]            # search here as much as you like
+host = "127.0.0.1"
+port = 5433
+user = "postgres"
+dbname = "PT4_2026_12_10_070117"
+
+[holdout]              # only `mda confirm` may read this one
+host = "127.0.0.1"
+port = 5433
+user = "postgres"
+dbname = "PT4_2026_12_11_172712"
+exam_from = ""         # hands from this date on stay closed until the final exam, e.g. "2025-03-20". Set once the import is finished.

@@ -1,0 +1,33 @@
+claim = "Same bluff after you bet the flop and the turn went x/x"
+play = "river.bluff_ip_medium"
+evidence = "modelled"
+direction = "positive"
+
+[filter]
+line = ["hero-xx"]
+
+[discovery]
+n = 15998
+players = 12976
+per_100 = 0.10233
+gain_per_occ_bb = 1.15376
+bb100 = 0.11807
+lo = 0.09174
+hi = 0.14439
+se100 = 0.01343
+top_player_share = 0.01475
+p = 1.49e-18
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 7120
+bb100 = 0.1435
+lo = 0.1035
+hi = 0.1835
+
+[discovery.tiers."NL50-100"]
+n = 8878
+bb100 = 0.1018
+lo = 0.0669
+hi = 0.1367

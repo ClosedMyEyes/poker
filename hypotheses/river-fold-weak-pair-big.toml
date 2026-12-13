@@ -1,0 +1,33 @@
+claim = "Fold second pair or worse to river bets over 80% pot"
+play = "river.fold_weak_pair"
+evidence = "observed"
+direction = "positive"
+
+[filter]
+size = ["large", "overbet"]
+
+[discovery]
+n = 7709
+players = 5385
+per_100 = 0.04931
+gain_per_occ_bb = 3.51254
+bb100 = 0.17321
+lo = 0.13236
+hi = 0.21406
+se100 = 0.02084
+top_player_share = 0.03498
+p = 9.53e-17
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 3474
+bb100 = 0.1893
+lo = 0.1335
+hi = 0.2451
+
+[discovery.tiers."NL50-100"]
+n = 4235
+bb100 = 0.1597
+lo = 0.1008
+hi = 0.2185

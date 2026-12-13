@@ -1,0 +1,33 @@
+claim = "Same bluff when they bet the flop, the turn or both, you called, and they check the river"
+play = "river.bluff_ip_medium"
+evidence = "modelled"
+direction = "positive"
+
+[filter]
+line = ["villain-xx", "xx-villain", "villain-villain"]
+
+[discovery]
+n = 14823
+players = 14511
+per_100 = 0.09482
+gain_per_occ_bb = 1.82374
+bb100 = 0.17292
+lo = 0.14789
+hi = 0.19795
+se100 = 0.01277
+top_player_share = 0.02225
+p = 8.99e-42
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 7107
+bb100 = 0.1956
+lo = 0.1599
+hi = 0.2314
+
+[discovery.tiers."NL50-100"]
+n = 7716
+bb100 = 0.1596
+lo = 0.1249
+hi = 0.1943

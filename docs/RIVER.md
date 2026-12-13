@@ -2,48 +2,56 @@
 
 **Status: nothing here is confirmed yet.** The first version of this page used a method that was too generous (see [METHOD.md](METHOD.md)), and its seven claims are withdrawn until they are registered and tested again. The numbers below use the current method on an older extract of the discovery database: 665,563 heads-up rivers, NL5 to NL100, before rake. They will be replaced by a run on the full database.
 
-Gains are in bb per spot, for a typical regular in hero's seat, with 95% ranges.
+That extract labels player types at NL5-25 only, so "regular" means a labelled regular at those stakes. NL50-100 players are split by how many heads-up rivers they played instead.
+
+Gains are in bb per spot, with 95% ranges.
 
 ## Bluffing when checked to in position
 
-Betting 41-80% pot with no pair instead of checking back: +0.70 (+0.44 to +0.96), n = 20,471. It does not work everywhere.
+Betting 41-80% pot with no pair instead of checking back:
+
+| Hero | n | Gain per spot |
+|---|---|---|
+| Regular, NL5-25 | 18,290 | +0.70 (+0.42 to +0.98) |
+| 300+ rivers, NL50-100 | 14,781 | +0.42 (+0.11 to +0.73) |
+| Under 26 rivers, NL50-100 | 10,682 | +0.27 (0.00 to +0.54) |
+
+It does not work everywhere. For a regular at NL5-25:
 
 | | n | Gain per spot | Points of fold rate to spare |
 |---|---|---|---|
 | **Line** (flop, then turn) | | | |
-| x/x, x/x | 10,020 | +0.87 (+0.63 to +1.11) | 9.0 |
-| villain bet, villain bet | 439 | +4.64 (+2.28 to +6.99) | 9.2 |
-| villain bet, x/x | 884 | +1.88 (+0.24 to +3.52) | 6.5 |
-| hero bet, x/x | 4,302 | +0.25 (-0.41 to +0.91) | 1.1 |
-| x/x, hero bet | 1,367 | +0.51 (-0.33 to +1.35) | 2.0 |
-| x/x, villain bet | 1,503 | +0.07 (-0.92 to +1.05) | 0.2 |
-| hero bet, hero bet | 1,549 | +0.11 (-1.30 to +1.51) | 0.2 |
+| x/x, x/x | 9,076 | +0.88 (+0.64 to +1.13) | 9.2 |
+| villain bet, villain bet | 394 | +4.29 (+1.81 to +6.77) | 8.6 |
+| villain bet, x/x | 789 | +1.66 (-0.10 to +3.42) | 5.7 |
+| x/x, hero bet | 1,210 | +0.76 (-0.10 to +1.63) | 3.0 |
+| hero bet, x/x | 3,772 | +0.21 (-0.52 to +0.93) | 0.9 |
+| x/x, villain bet | 1,346 | +0.27 (-0.77 to +1.30) | 1.0 |
+| hero bet, hero bet | 1,349 | +0.02 (-1.51 to +1.54) | 0.0 |
 | **Villain** | | | |
-| regular | 6,841 | +1.68 (+1.20 to +2.17) | 7.4 |
-| loose-passive | 2,115 | +1.31 (+0.58 to +2.03) | 6.9 |
-| under 300 hands | 10,866 | -0.02 (-0.35 to +0.30) | -0.1 |
+| regular | 6,699 | +1.67 (+1.18 to +2.16) | 7.4 |
+| loose-passive | 2,089 | +1.30 (+0.56 to +2.03) | 6.8 |
+| under 300 hands | 8,874 | -0.16 (-0.53 to +0.21) | -0.8 |
 | **River card** | | | |
-| overcard | 2,029 | +1.76 (+1.05 to +2.48) | 8.8 |
-| completes a flush | 3,429 | +1.15 (+0.61 to +1.69) | 5.8 |
-| pairs the board | 5,277 | -0.31 (-0.85 to +0.24) | -1.4 |
+| overcard | 1,822 | +1.87 (+1.10 to +2.65) | 9.3 |
+| completes a flush | 3,049 | +1.11 (+0.54 to +1.68) | 5.7 |
+| pairs the board | 4,721 | -0.29 (-0.87 to +0.30) | -1.3 |
 | **Pot before the bet** | | | |
-| under 6 bb | 7,881 | +0.90 (+0.75 to +1.06) | 12.7 |
-| 6-12 bb | 6,103 | +0.48 (+0.18 to +0.78) | 3.3 |
-| 12-25 bb | 3,971 | +0.49 (-0.09 to +1.07) | 1.8 |
-| over 25 bb | 2,516 | +0.94 (-0.62 to +2.51) | 1.4 |
+| under 6 bb | 7,064 | +0.89 (+0.73 to +1.06) | 12.6 |
+| 6-12 bb | 5,464 | +0.50 (+0.18 to +0.81) | 3.4 |
+| 12-25 bb | 3,536 | +0.53 (-0.10 to +1.15) | 1.9 |
+| over 25 bb | 2,226 | +0.86 (-0.85 to +2.56) | 1.3 |
 
-## Folding one pair
+## Folding to big bets
 
-Folding instead of calling helps the players who call too much. With a regular in the seat no size shows a gain, so there is nothing here yet for someone who plays like one.
+Folding instead of calling helps the players who call too much. Those are the ones with few hands. Frequent players already pick these calls about right, at both stake levels, so there is nothing here yet for someone who plays like a regular.
 
-| River bet | Regular in the seat | Under 300 hands in the seat |
-|---|---|---|
-| up to 40% | -9.28 (± 0.73), n = 5,428 | -5.71 (± 0.39), n = 18,813 |
-| 41-80% | -6.97 (± 0.71), n = 9,243 | -3.56 (± 0.39), n = 32,527 |
-| 81-120% | -4.73 (± 1.94), n = 2,272 | +0.90 (± 0.92), n = 8,310 |
-| over 120% | -1.89 (± 4.84), n = 560 | +6.49 (± 1.92), n = 2,932 |
-
-Against overbets the range for regulars still covers both a gain and a loss. It needs more hands.
+| Hero | One pair, bet over 80% pot | One pair, bet over 120% pot | Second pair or worse, bet over 80% pot |
+|---|---|---|---|
+| Regular, NL5-25 | -4.42 (-6.38 to -2.45), n = 2,512 | -3.27 (-8.51 to +1.97), n = 493 | +0.05 (-2.24 to +2.34), n = 1,074 |
+| Under 300 hands, NL5-25 | +4.79 (+3.43 to +6.15), n = 3,436 | +10.03 (+7.01 to +13.04), n = 908 | +4.81 (+3.32 to +6.30), n = 1,926 |
+| 300+ rivers, NL50-100 | -3.69 (-5.74 to -1.63), n = 2,354 | +1.06 (-4.22 to +6.34), n = 509 | -1.23 (-3.55 to +1.08), n = 1,138 |
+| Under 26 rivers, NL50-100 | +6.22 (+4.59 to +7.86), n = 1,965 | +9.03 (+5.47 to +12.60), n = 545 | +5.90 (+4.07 to +7.74), n = 1,088 |
 
 ## Correction to the first report
 

@@ -18,8 +18,8 @@ The evidence comes from 665,563 real heads-up rivers of the discovery database (
 
 | Risk | What is done about it | Evidence |
 |---|---|---|
-| The gain comes from weak players in your seat | Measured against regulars only | Folding one pair to overbets gains 6.5 bb per spot (± 1.9) with an unlabelled player in the seat, and -1.9 (± 4.8) with a regular |
-| Bets were made in easier spots than the ones checked | Each checked spot is priced from bets with the same pot size, stacks, board, line, positions, stake and player types (`mda/matching.py`) | Made-up villains with a known fold rate: true gain 0.96 bb, old formula 1.21, this one 0.97 |
+| The gain comes from weak players in your seat | Measured against regulars only | Folding one pair to river overbets at NL5-25 gains 10.0 bb per spot (± 3.0) with an under-300-hands player in the seat, and -3.3 (± 5.2) with a regular |
+| Bets were made in easier spots than the ones checked | Each checked spot is priced from bets with the same pot size, stacks, board, line, positions, stake and player types (`mda/matching.py`) | Made-up villains with a known fold rate: the old formula said 1.21 bb where the truth was 0.96. This one says 0.98 where the truth is 0.98, and -0.03 where it is 0 |
 | Your own cards change how often villain folds | 1.5 points are taken off the fold rate | Dealing every villain hand on real boards gives 0.7 to 1.2 points |
 | The stack is too short for the bet | Those hands are left out | |
 | Villains fold less to people who bluff a lot | Not corrected, only checked | Same spots, same size: 59% folds to players who bet 29% of the time, 58% to players who bet 48% |
@@ -58,6 +58,7 @@ Most hands never show their cards, so a play may only be priced in one of these 
 - That opponents keep folding once you, or many others, change how you play.
 - That it holds on another site, or years from now. The holdout is the same site a few weeks later, with many of the same regulars.
 - That you play like the typical regular. If you already do better in a spot, you gain less.
+- That you can label a villain as well as the database can. Labels use every hand a player has, and at the table you may have fifty.
 - That regulars did not pick their bluffs using something the hand history does not show, such as timing or notes. The habit check speaks against a large effect.
 
 ## Names used in slices

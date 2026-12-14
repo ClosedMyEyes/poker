@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mda.library import decisions, flops, gto, habits, scan, store
+from mda.library import bluffs, decisions, flops, gto, habits, scan, store
 
 
 def test_flops_cover_every_flop_once():
@@ -70,6 +70,15 @@ def test_words_on_the_short_list():
                       for w, l, g, b, v in [("regulars", "all", 8, 8, "GAP"), ("regulars", "board", 14, 6, "GAP"), ("regulars", "high", 5.5, -7, "GAP"),
                                             ("regulars", "kind", 1, -7, "no gap"), ("regulars", "kind", -9, -17, "GAP"), ("fish", "kind", 9, 9, "GAP")]])
     assert store.reads_as(f).tolist() == ["headline", "stronger", "smaller", "not here", "other way", "on its own"]
+
+
+def test_the_price_of_a_bet_with_nothing():
+    # 10bb pot: a bet of 5, then a raise to 15 over a bet of 5, then a bet of 20 into 40, where the jackpot fee comes off as well
+    d = pd.DataFrame({"pot_bb": [15., 30., 60.], "street_pot_bb": [10., 10., 40.], "call_bb": [5., 10., 20.], "action": "f"})
+    p = bluffs.price(d)
+    assert p["risk"].tolist() == [5, 15, 20]
+    assert p["bb"].tolist() == pytest.approx([10 * .95, 15 - .05 * 20, 40 * .95 - 1])
+    assert bluffs.price(d.assign(action="c"))["bb"].tolist() == [-5, -15, -20]
 
 
 def test_small_samples_are_pulled_to_the_average():

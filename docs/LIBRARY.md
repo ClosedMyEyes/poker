@@ -6,6 +6,7 @@ One store that answers two questions for any spot: how does the pool differ from
 python -m mda.library update            # fetch new search hands, rank every spot, judge every cell again, list verdicts that changed
 python -m mda.library flags             # only the lines worth reading
 python -m mda.library look "T65 two-tone" --who fish
+python -m mda.library bluffs --street turn  # where a bet or raise with nothing pays by itself, and where no size does
 python -m mda.library spots --top 50    # the spots that hold the most money, and which have GTO numbers
 python -m mda.library audit             # tests of the method itself
 ```
@@ -24,6 +25,10 @@ to be priced and then pass the holdout test in [METHOD.md](METHOD.md).
 | 4 | `gto.py` | The GTO answer for each of the 1,755 flops, from `data/gtow/gto.db` |
 | 5 | `scan.py` | The fixed scan, one of three verdicts per cell, and the short list |
 | 6 | `store.py` | `library.db`: full detail per flop, every cell, every verdict and its history |
+
+`bluffs.py` needs no GTO numbers. For every kind of heads-up spot after the flop it compares how often the pool folds to a bet or raise
+with how often it has to for a bet with nothing to break even, after rake. It is measured against giving up: exact on the river, a floor
+for the hand but not proof of a better play on the flop and turn, where a check can still win.
 
 `habits.py` adds player statistics (W$SD and others) as an extra way to split any decision.
 

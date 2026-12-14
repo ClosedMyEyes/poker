@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import copy, flops, scan, store
+from . import bluffs, copy, flops, scan, store
 
 OUT = copy.HOME / "page"
 WHO = ["regulars", "weak players", "fish", "loose-passive"]
@@ -56,7 +56,14 @@ def content():
     h = store.read("select * from history")                                                        # a group judged for the first time is new, not changed
     changed = int((h.duplicated(store.KEY) & (h["run"] == run["run"])).sum())
     cells = store.read("select count(*) n from (select distinct node, who, size, stake, site, level, \"group\" from scan)")["n"][0]
-    return {"at": run["at"], "hands": int(run["hands"]), "cells": int(cells), "changed": int(changed), "short": len(short), "spots": out, "next": nxt}
+    return {"at": run["at"], "hands": int(run["hands"]), "cells": int(cells), "changed": int(changed), "short": len(short), "spots": out, "next": nxt, "nothing": nothing()}
+
+
+def nothing():
+    """Bets and raises with nothing: per street the spots where they pay and where no size does, [spot, against, size, % of pot or times the bet, hands, folds, needed, bb, low, high]."""
+    t = store.read("select * from bluffs")
+    row = lambda r: [r.words, r.against, r.size, round(r.pct, 1), int(r.n), round(r.fold, 1), round(r.need, 1), *(round(x, 1) for x in (r.bb, r.lo, r.hi))]
+    return {s: [[row(r) for r in x[x["street"] == s].itertuples()] for x in bluffs.best(t)] for s in ("river", "turn", "flop")}
 
 
 def lookup():

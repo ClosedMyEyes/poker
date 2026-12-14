@@ -3,6 +3,7 @@
   update [--no-pull]      fetch new search hands, rebuild, rank every spot, judge every cell again, and say which verdicts changed
   spots [--top 30]        the spots that hold the most money, and which of them have GTO numbers
   flags [--node TEXT]     only the cells worth reading
+  bluffs [--street turn]  where a bet or raise with nothing pays by itself, and where no size does
   look FLOP [--who fish]  everything the library knows about one flop, e.g. look T65 or look "T65 two-tone"
   page                    write the page for Mark to data/library/page/ (short list, flop lookup, what to read next)
   audit                   false flags among players who play exactly GTO, planted leaks, and old hands against new hands
@@ -15,7 +16,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from . import audit, copy, decisions, flops, page, preflop, rank, scan, store
+from . import audit, bluffs, copy, decisions, flops, page, preflop, rank, scan, store
 
 SHOW = ["node", "who", "group", "size", "stake", "action", "n", "players", "pool", "gto", "gap", "lo", "hi", "verdict", "needs", "differs"]
 
@@ -33,6 +34,8 @@ def update(a):
     t, cells, nodes, _, short = store.run_nodes()
     changed = store.save(t, cells, nodes, spots, short)
     print(f"{len(spots):,} spots ranked, {len(t):,} cells judged, {int((t['verdict'] == 'GAP').sum())} gaps, {len(short)} lines on the short list, {len(changed)} verdicts changed")
+    b = bluffs.save()
+    print(f"{len(b)} kinds of bets and raises after the flop: {(b['verdict'] == 'pays').sum()} pay with nothing, {(b['verdict'] == 'loses').sum()} lose")
     show(changed.head(60), store.KEY + ["n_before", "verdict_before", "n", "verdict", "gap"]) if len(changed) else None
 
 
@@ -43,6 +46,7 @@ def main():
     s.add_parser("update").add_argument("--no-pull", action="store_true")
     s.add_parser("spots").add_argument("--top", type=int, default=30)
     s.add_parser("flags").add_argument("--node", default="")
+    s.add_parser("bluffs").add_argument("--street", choices=list(decisions.STREETS))
     x = s.add_parser("look")
     x.add_argument("flop")
     x.add_argument("--who")
@@ -56,6 +60,11 @@ def main():
         show(store.read("select * from spots where one_spot = 1 order by rank limit ?", [a.top]), ["rank", "spot", "share", "share_so_far", "per_1000_hands", "avg_pot_bb", "gto"])
     elif a.cmd == "flags":
         show(store.read("select * from short_list where node like ? order by node, action, step", [f"%{a.node}%"]), ["reads_as"] + SHOW + ["beyond", "steady"])
+    elif a.cmd == "bluffs":
+        t = store.read("select * from bluffs")
+        for name, x in zip(("PAYS", "NO SIZE PAYS"), bluffs.best(t[t["street"] == a.street] if a.street else t)):
+            print(name)
+            show(x, ["words", "against", "size", "n", "players", "fold", "need", "bb", "lo", "hi", "risk", "older", "newer"])
     elif a.cmd == "page":
         page.write()
     elif a.cmd == "look":

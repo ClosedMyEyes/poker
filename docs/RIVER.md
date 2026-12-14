@@ -19,6 +19,8 @@ The skipped spots were picked on the same hands, so the first column is a little
 
 Play 2 is the least certain. Regulars held fewer strong hands than expected where players really overbet, so those may have been easier spots. If that goes for every calling hand, it is worth about +110. The estimate from money won alone, without cards, is +0.29 pots per overbet (+0.11 to +0.48).
 
+Plays 5 and 6 may be 35 to 45 too high: calls with second pair came out that much too high on made-up players with a known answer.
+
 - **Plays 1 and 2 skip** boards that show trips or two pair on their own, a villain who bet the turn, any raise on the flop or turn, limped pots, and regulars who call more rivers than average.
 - **Plays 3 and 4 skip** boards that show trips or two pair on their own, any raise on the flop or turn, and spots where you bet the turn after someone bet the flop.
 - **Plays 5 and 6 skip** boards with four to a flush or straight, and boards that show trips or two pair on their own.

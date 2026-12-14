@@ -39,7 +39,7 @@ All checks use the discovery database: 15.6 million hands dealt, 588,706 heads-u
 | Risk | What is done about it | Evidence |
 |---|---|---|
 | The gain comes from weak players in your seat | Measured against regulars only | It matters, in both directions. Overbetting air at a regular wins a regular 444 bb/100 in position and a typical player 289. Betting 41-80% with air at an unknown player wins 85 and 93 |
-| Bets were made in easier spots than the ones checked | Weighted to match, then corrected (steps 3 and 5) | Running again with the current code |
+| Bets were made in easier spots than the ones checked | Weighted to match, then corrected (steps 3 and 5) | Made-up villains on the real cards, 41-80% bets in position, two rounds. Betting: 57 of 60 ranges held the true gain, air came out 0.05 bb too low. Calling: 45 of 51 held it. Calls with weak pairs came out 0.4 bb per spot too high and with second pair 0.3, so small gains from calling are not trusted |
 | One rare bet decides the price | Spots where almost nobody bets are left out | Before that, one NL5 hand made up most of the uncertainty of small bets when acting first. Without those spots that uncertainty is half as big, and the gain against regulars is 266 bb/100 instead of 376 |
 | Good hands block the hands that would call | Step 4 | Without it, bets with made hands come out 0.2 to 0.4 bb per spot too high |
 | Players picked their bets using something the hand history does not show, such as timing or notes | Not corrected, only checked. Nobody folds the best hands, so for those the chance to call or raise has to come out at 100% | Top 10% of hands against bets in position: 105, 101, 100 and 100% for the four sizes, each ± 5 to 13. Acting first: 99, 99, 97 and 88%, and 79% for regulars against overbets. So overbets when acting first were made in easier spots than the price knows. If that goes for every calling hand, play 2 in [RIVER.md](RIVER.md) is worth about +110 instead of +283 |
@@ -50,8 +50,8 @@ All checks use the discovery database: 15.6 million hands dealt, 588,706 heads-u
 | Villains fold less to people who bet a lot | Not corrected, only checked | Players were split in four groups by how often they overbet. In position the folds were 75.4, 75.3, 75.3 and 75.2%, acting first 70.3, 71.4, 70.0 and 72.4% |
 | Cards stay hidden when a hand loses | Nothing to correct | Both hands are known in 100% of river showdowns |
 | A few players decide the result | Ranges are clustered on villain and hero, and widen when few players carry the result (`eff_players`) | |
-| Enough searching always finds something | False discovery control in the search, then a test on hands that were not searched | 1,000 claims worth exactly nothing, the ten best of each search: 2.1% were confirmed, 2.5% is allowed |
-| The winner of a search is partly luck | Holdout numbers replace discovery numbers, and "count on" is what gets used | Planted gains: search results 25-32% too high, confirmed ones 2-10% too high |
+| Enough searching always finds something | False discovery control in the search, then a test on hands that were not searched | 800 claims worth exactly nothing, the ten best of each search: 2.6% were confirmed, 2.5% is allowed |
+| The winner of a search is partly luck | Holdout numbers replace discovery numbers, and "count on" is what gets used | Planted gains: search results 10-24% too high, confirmed ones between 2% too low and 3% too high. Count on was higher than the truth in 1-3% |
 | The same hands get tested until something passes | See the holdout rules | |
 | Overlapping plays are added up | The exam counts each hand once | |
 

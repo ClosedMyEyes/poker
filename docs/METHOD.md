@@ -68,7 +68,7 @@ Repeat the checks with `python -m mda audit money`, `fake`, `worthless` and `reh
 5. `confirm` first counts hands only. If the test has under 80% power, planning on 70% of the discovery effect, it stops without looking.
 6. Retests get stricter: look k uses alpha 0.05 / (k(k+1)). The playbook reports all looks together, not just the one that passed.
 7. Every test is logged, pass or fail. The playbook also needs a 10% false discovery rate over all claims tested.
-8. `python -m mda recheck` is the one exception to rule 4. It tests a committed claim once on holdout hands that earlier claims already used. Mark asked for it on 2026-12-13, because new hands were weeks away. Those results carry an asterisk everywhere, never count as confirmed, and don't use up one of the claim's own looks. New hands still have to confirm them.
+8. `python -m mda recheck` is the one exception to rule 4. It tests a committed claim once on holdout hands that earlier claims already used. Mark asked for it on 2026-12-13, because new hands were weeks away. Those results carry an asterisk everywhere, never count as confirmed, and don't use up one of the claim's own looks. New hands still have to confirm them. Next to the gains, only one more thing was read from those hands: how often the same real bets were folded to and the same real calls won.
 9. Hands dated from `exam_from` on stay closed. `python -m mda exam` opens them once, when the playbook is finished, and prices all confirmed plays as one strategy.
 
 The lock prevents accidents. It cannot stop someone from opening the holdout files directly, so don't.

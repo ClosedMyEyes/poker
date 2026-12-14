@@ -1,8 +1,8 @@
 # River findings
 
-**Status: waiting for Mark's review. Nothing here is frozen or confirmed.** The seven claims of the first version are withdrawn. The method was too generous then (see [METHOD.md](METHOD.md)).
+**Status: frozen, and tested once on reused holdout hands\*. Six of seven pass there. Nothing is confirmed until new hands say so.** The seven claims of the first version are withdrawn. The method was too generous then (see [METHOD.md](METHOD.md)).
 
-Discovery database: 2,883,185 hands, NL5 to NL100, heads-up rivers. Every gain is in bb per 100 times the exact spot comes up, for a typical regular in your seat, with a 95% range. "Last" means villain checked to you, "first" means you act first.
+Numbers are from the discovery database unless they carry an asterisk: 2,883,185 hands, NL5 to NL100, heads-up rivers. Every gain is in bb per 100 times the exact spot comes up, for a typical regular in your seat, with a 95% range. "Last" means villain checked to you, "first" means you act first.
 
 ## Plays
 
@@ -21,6 +21,22 @@ Discovery database: 2,883,185 hands, NL5 to NL100, heads-up rivers. Every gain i
 **Hands.** Only a pair made with your own cards counts. A pair on the board never makes "a pair" or "two pair": Q9 on KQ552 is second pair, JT there is nothing. Paired boards are in every play. "Ace high" means king high when the board has an ace.
 
 Plays 5 and 6 may be 35 to 45 too high: calls with second pair came out that much too high on made-up players with a known answer.
+
+## Test on reused holdout hands\*
+
+\* About 1.27 million hands that were not searched. Earlier river claims had been tested on them, so this is a cross-check and not proof. The claims were committed first (1da6f3a). Each was tested once and every result is here. A pass needs p < 0.025, one-sided.
+
+| # | Claim | Gain\* | n | NL5-25\* | NL50-100\* | Passed\* | Folded or won\* | Needed |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `river-probe-overbet-last` | +180 (-3 to +362) | 6,656 | +145 (-102 to +392) | +243 (-81 to +567) | **No**, p = 0.027 | 77% ± 3 of 1,019 | 60% |
+| 2 | `river-small-first-reg` | +196 (+148 to +243) | 6,042 | +160 (+102 to +218) | +249 (+163 to +334) | Yes | 51% ± 1 of 5,589 | 23% |
+| 3 | `river-air-medium-last` | +148 (+114 to +182) | 3,609 | +150 (+108 to +191) | +143 (+82 to +205) | Yes | 62% ± 1 of 10,898 | 38% |
+| 4 | `river-air-small-first` | +103 (+68 to +137) | 2,997 | +137 (+86 to +189) | +55 (+6 to +104) | Yes | 40% ± 1 of 7,384 | 23% |
+| 5 | `river-call-second-pair-after-check` | +366 (+98 to +634) | 442 | +410 (+83 to +738) | +271 (-224 to +766) | Yes | 48% ± 5 of 442 | 27% |
+| 6 | `river-call-second-pair-last` | +429 (+173 to +685) | 584 | +494 (+192 to +797) | +297 (-213 to +807) | Yes | 46% ± 4 of 584 | 27% |
+| 7 | `river-lead-flush-card-reg` | +249 (+44 to +455) | 465 | +443 (+185 to +701) | -124 (-473 to +224) | Yes | 54% ± 5 of 465 | 41%, 44% after rake |
+
+Play 1 stays out until new hands decide. Play 7 only won at NL5-25 here, after +551 at NL50-100 in discovery, so treat it as a small-stakes play for now. "Folded or won" counts real bets by anyone, and real calls by regulars.
 
 ## Where each play is proven
 
@@ -48,7 +64,7 @@ Only play 7 does this. With nothing, 41-120% pot, by river card. n is the number
 | Overcard | +10 (-285 to +304), n 419 | -145 (-468 to +179), n 294 |
 | Blank | +31 (-124 to +187), n 1,196 | -61 (-283 to +160), n 778 |
 
-Play 7 is a floor: every lead that isn't folded to counts as lost. It is measured against what every player who checks nothing wins there, not only regulars, because regulars alone are too few. Against regulars only it is higher (+933, n 269). On flush rivers regulars folded 56.2% to these leads. With no card of the suit in your hand that becomes 56.0%, and 42% is needed.
+Play 7 is a floor: every lead that isn't folded to counts as lost. It is measured against what every player who checks nothing wins there, not only regulars, because regulars alone are too few. With only regulars in your seat it is higher (+862, n 265). On flush rivers regulars folded 56.2% to these leads. With no card of the suit in your hand that becomes 56.0%, and 42% is needed.
 
 ## Bigger or smaller
 
@@ -101,4 +117,4 @@ Folding second pair or worse to a regular's overbet looks good at +834 (+324 to 
 
 ## What is next
 
-The river hands in the holdout database were opened by the first seven claims. After the review these plays need about 1.3 million new hands for a fair test, and the four bluffs 0.3 to 0.6 million.
+The same seven claims get one more test on new hands (`python -m mda confirm`). About 1.3 million new hands gives each play an 80% chance to pass, even if its true gain is 30% smaller than in discovery.

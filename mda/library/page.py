@@ -12,7 +12,7 @@ from . import copy, flops, scan, store
 OUT = copy.HOME / "page"
 WHO = ["regulars", "weak players", "fish", "loose-passive"]
 CODE = {"GAP": 2, "no gap": 1, "not enough hands": 0}
-ACTIONS = ("fold", "raise", "bet")
+ACTIONS = ("fold", "raise", "limp", "bet")
 
 
 def _line(r, label):
@@ -40,7 +40,7 @@ def content():
         blocks = []
         for a in ACTIONS:
             t = top[(top["node"] == node) & (top["action"] == a)]
-            if t.empty:
+            if t.empty or (a == "fold" and node.endswith("first_in")):
                 continue
             sides = []
             for who in ("regulars", "weak players"):
@@ -53,7 +53,8 @@ def content():
     spots = store.read("select rank, street, spot, share, per_1000_hands, avg_pot_bb, gto from spots where one_spot = 1 order by rank limit 400")
     nxt = {k: spots[(spots["street"] == "preflop") == (k == "before") ].head(10).round(2).to_dict("records") for k in ("before", "after")}
     run = store.read("select * from runs order by run desc limit 1").iloc[0]
-    changed = store.read("select count(*) n from history where run = ?", [int(run["run"])])["n"][0] if run["run"] > 1 else 0
+    h = store.read("select * from history")                                                        # a group judged for the first time is new, not changed
+    changed = int((h.duplicated(store.KEY) & (h["run"] == run["run"])).sum())
     cells = store.read("select count(*) n from (select distinct node, who, size, stake, site, level, \"group\" from scan)")["n"][0]
     return {"at": run["at"], "hands": int(run["hands"]), "cells": int(cells), "changed": int(changed), "short": len(short), "spots": out, "next": nxt}
 

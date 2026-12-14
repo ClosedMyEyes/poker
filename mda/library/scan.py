@@ -200,7 +200,7 @@ def stability(d, t, actions):
 
 
 READ_WHO = ["regulars", "weak players", "fish", "loose-passive", "under 300 hands"]       # plays are written for a type of player
-READ_ACTIONS = ("fold", "raise", "bet")                                                   # the others follow from these
+READ_ACTIONS = ("fold", "raise", "bet", "limp")                                                   # the others follow from these
 
 
 def findings(d, t, actions, most=60):

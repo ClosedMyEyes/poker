@@ -69,9 +69,10 @@ def run_nodes(only=None, log=True):
             continue
         d, err, info = get()
         actions = list(err)
-        d["fold_wins"] = fold_wins(d)
+        if "limp" not in actions:
+            d["fold_wins"] = fold_wins(d)
         t = scan.run(d, actions, err, levels)
-        f = scan.findings(d, t, actions)
+        f = scan.findings(d, t, [a for a in actions if not (a == "fold" and "limp" in actions)])
         F.append(f.assign(node=name, steady=scan.stability(d, f, actions), reads_as=reads_as(f)))
         if levels == ("all",):
             t["group"] = F[-1]["group"] = "before the flop"
@@ -109,6 +110,9 @@ def judged_preflop(name, spot, size, freq):
     d = pd.concat([pd.read_parquet(p, filters=[("spot", "==", spot)]) for p in sorted(decisions.HOME.glob("preflop_*.parquet"))], ignore_index=True)
     d = d[(d["eff_bb"] >= MIN_STACK) & (d["cnt_players"] >= MIN_SEATS)]
     d, err, info = gto.attach_preflop(d, size, freq)
+    if spot.endswith("first in"):                   # nobody has bet yet, so a call is a limp and gets read on its own, and a fold is what is left
+        d = d.rename(columns={"y_call": "y_limp", "g_call": "g_limp"})
+        err = {"limp" if a == "call" else a: e for a, e in err.items()}
     return d, err, {"reports": [name], **info}
 
 

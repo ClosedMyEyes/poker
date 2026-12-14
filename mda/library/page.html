@@ -56,7 +56,7 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 <script>{
 const D=/*DATA*/null;
 const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),N=x=>Number(x).toLocaleString('en-US'),S=x=>(x>0?'+':x<0?'−':'')+Math.abs(x);
-const ACT={fold:'folds',raise:'raises',bet:'bets'},AS={stronger:'stronger here',smaller:'smaller here','not here':'not here','other way':'the other way here','on its own':'only here'};
+const ACT={fold:'folds',raise:'raises',bet:'bets',limp:'limps'},AS={stronger:'stronger here',smaller:'smaller here','not here':'not here','other way':'the other way here','on its own':'only here'};
 const cap=s=>s[0].toUpperCase()+s.slice(1),short=w=>w.replace(/^.*?\. (?=Flop|Turn|River)/,''),id=(s,a)=>'s-'+D.spots.indexOf(s)+'-'+a;
 const track=(p,g,c)=>`<div class="track"><span class="gap ${c}" style="left:${Math.min(p,g)}%;width:${Math.abs(p-g)}%"></span><span class="tick" style="left:${g}%"></span><span class="dot ${c}" style="left:${p}%"></span></div>`;
 const all=D.spots.flatMap(s=>s.blocks.map(b=>({s,b}))),cb=all.find(x=>x.b.action=='bet'),bf=all.find(x=>x.b.action=='fold'&&x.s.node.endsWith(' xb'));

@@ -1,0 +1,43 @@
+claim = "You called a turn bet from a regular, act first, and the river brings the third card of a suit: bet 41-120% pot with nothing (no pair, worse than ace high) instead of checking. Only when the flop was checked through or the regular bet it too. Single raised and 3-bet pots only, not after a raise on the flop, not with trips or two pair on the board."
+play = "river.lead_into_bettor"
+evidence = "floor"
+method = 3
+who = "all"
+direction = "positive"
+
+[filter]
+villain_pool = ["reg"]
+texture = ["flush_completing"]
+line = ["xx-villain", "villain-villain"]
+pot_type = ["SRP", "3BP"]
+board = ["four to a flush or straight", "paired, flush possible", "flush possible"]
+
+[discovery]
+n = 1170
+players = 1066
+bb100 = 554.31588
+lo = 411.77059
+hi = 696.86116
+se100 = 72.40200
+gain_per_occ_bb = 5.54316
+per_100 = 0.00352
+dealt100 = 0.01951
+eff_players = 270.57350
+p = 3.44e-13
+whole_pool_bb100 = 554.31588
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 525
+bb100 = 558.1685
+lo = 326.544
+hi = 789.7931
+per_100 = 0.0036
+
+[discovery.tiers."NL50-100"]
+n = 645
+bb100 = 550.9703
+lo = 373.8374
+hi = 728.1032
+per_100 = 0.0035

@@ -1,0 +1,42 @@
+claim = "Last to act, anyone but a regular checks the river to you: bet 41-80% pot with nothing (no pair, worse than ace high) instead of checking back. Only after these flop-turn lines: check-check, you-check, they-check, check-you, check-they, they-they. Not with trips or two pair on the board."
+play = "river.bet_ip_medium_air"
+evidence = "modelled"
+method = 3
+who = "reg"
+direction = "positive"
+
+[filter]
+villain_pool = ["unknown", "fish", "loose_passive"]
+line = ["xx-xx", "hero-xx", "villain-xx", "xx-hero", "xx-villain", "villain-villain"]
+board = ["four to a flush or straight", "paired, flush possible", "paired", "flush possible", "unpaired, no flush"]
+
+[discovery]
+n = 8746
+players = 24297
+bb100 = 147.50490
+lo = 125.45013
+hi = 169.55968
+se100 = 11.17710
+gain_per_occ_bb = 1.47505
+per_100 = 0.09023
+dealt100 = 0.13310
+eff_players = 181.27868
+margin_pts = 11.06144
+p = 2.89e-28
+whole_pool_bb100 = 139.66227
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 4320
+bb100 = 164.2855
+lo = 134.9845
+hi = 193.5866
+per_100 = 0.1043
+
+[discovery.tiers."NL50-100"]
+n = 4426
+bb100 = 131.1262
+lo = 97.7583
+hi = 164.494
+per_100 = 0.0797

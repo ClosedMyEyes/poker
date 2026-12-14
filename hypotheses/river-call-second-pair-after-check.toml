@@ -1,0 +1,41 @@
+claim = "You check the river and a fish or unknown player bets 41-80% pot: call with second pair instead of folding. Not after raises or you-check, they-you or check-you lines. Not with four to a flush or straight, trips or two pair on the board."
+play = "river.call_oop_medium_second_pair"
+evidence = "modelled"
+method = 3
+who = "reg"
+direction = "positive"
+
+[filter]
+villain_pool = ["unknown", "fish"]
+line = ["xx-xx", "villain-xx", "xx-villain", "villain-villain", "hero-villain", "hero-hero"]
+board = ["paired, flush possible", "paired", "flush possible", "unpaired, no flush"]
+
+[discovery]
+n = 985
+players = 20236
+bb100 = 639.79089
+lo = 465.53815
+hi = 814.04363
+se100 = 88.04236
+gain_per_occ_bb = 6.39791
+per_100 = 0.00577
+dealt100 = 0.03690
+eff_players = 125.56193
+p = 3.54e-11
+whole_pool_bb100 = 528.92687
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 397
+bb100 = 541.7748
+lo = 330.3957
+hi = 753.1539
+per_100 = 0.0066
+
+[discovery.tiers."NL50-100"]
+n = 588
+bb100 = 734.947
+lo = 457.5917
+hi = 1012.3024
+per_100 = 0.0051

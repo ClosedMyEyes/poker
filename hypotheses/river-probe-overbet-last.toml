@@ -1,0 +1,44 @@
+claim = "Last to act, a regular checks the river to you: bet 121-250% pot with third pair or worse, ace high or nothing instead of checking back. Only after these flop-turn lines: check-check, you-check, they-check, check-you, you-you, they-you. Not in limped pots, not against players who call rivers a lot, not with trips or two pair on the board."
+play = "river.bet_ip_overbet_weak"
+evidence = "modelled"
+method = 3
+who = "reg"
+direction = "positive"
+
+[filter]
+villain_pool = ["reg"]
+line = ["xx-xx", "hero-xx", "villain-xx", "xx-hero", "hero-hero", "villain-hero"]
+board = ["four to a flush or straight", "paired, flush possible", "paired", "flush possible", "unpaired, no flush"]
+pot_type = ["SRP", "3BP", "4BP+"]
+villain_river = ["few rivers seen", "folds rivers", "average"]
+
+[discovery]
+n = 15984
+players = 4149
+bb100 = 409.13065
+lo = 313.24957
+hi = 505.01174
+se100 = 44.52980
+gain_per_occ_bb = 4.09131
+per_100 = 0.16491
+dealt100 = 0.67468
+eff_players = 14.44076
+margin_pts = 12.93542
+p = 3.66e-07
+whole_pool_bb100 = 358.38806
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 7419
+bb100 = 438.9353
+lo = 246.4557
+hi = 631.4148
+per_100 = 0.1791
+
+[discovery.tiers."NL50-100"]
+n = 8565
+bb100 = 383.3139
+lo = 270.3317
+hi = 496.2961
+per_100 = 0.1543

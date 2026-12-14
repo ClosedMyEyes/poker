@@ -1,0 +1,42 @@
+claim = "First to act against anyone but a regular: bet up to 40% pot with nothing (no pair, worse than ace high) instead of checking. Only after these flop-turn lines: check-check, you-check, they-check, check-you. Not with trips or two pair on the board."
+play = "river.bet_oop_small_air"
+evidence = "modelled"
+method = 3
+who = "reg"
+direction = "positive"
+
+[filter]
+villain_pool = ["unknown", "fish", "loose_passive"]
+line = ["xx-xx", "hero-xx", "villain-xx", "xx-hero"]
+board = ["four to a flush or straight", "paired, flush possible", "paired", "flush possible", "unpaired, no flush"]
+
+[discovery]
+n = 7927
+players = 21610
+bb100 = 103.24825
+lo = 84.65861
+hi = 121.83789
+se100 = 9.05185
+gain_per_occ_bb = 1.03248
+per_100 = 0.12070
+dealt100 = 0.12462
+eff_players = 27.48885
+margin_pts = 10.57569
+p = 1.01e-11
+whole_pool_bb100 = 112.43656
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 3169
+bb100 = 147.5469
+lo = 121.9191
+hi = 173.1747
+per_100 = 0.1106
+
+[discovery.tiers."NL50-100"]
+n = 4758
+bb100 = 74.7294
+lo = 47.7406
+hi = 101.7182
+per_100 = 0.1282

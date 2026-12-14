@@ -14,6 +14,7 @@ Discovery database: 2,883,185 hands, NL5 to NL100, heads-up rivers. Every gain i
 | 4 | Bet up to 40% with nothing, against the same players, first | +103 (+85 to +122) | +109 (+82 to +136) | 7,927 | 829 hands |
 | 5 | Call a 41-80% bet with second pair against an unknown player or a fish, after you check | +640 (+466 to +814) | +502 (+381 to +623) | 985 | 17,341 hands |
 | 6 | The same, when they bet first | +472 (+316 to +628) | +392 (+279 to +504) | 1,342 | 12,748 hands |
+| 7 | Bet 41-120% pot with nothing into a regular who bet the turn, first, when the river is the third card of a suit | +554 (+412 to +697) | +478 (+350 to +606) | 1,170 | 28,400 hands |
 
 +409 means 4.09 bb more each time the spot comes up. The skipped spots were picked on the same hands, so the first column can be a little too high.
 
@@ -33,8 +34,21 @@ Lines are flop, then turn, from your side (see [METHOD.md](METHOD.md#names-used-
 | 4 | xx-xx, hero-xx, villain-xx, xx-hero | boards that show trips or two pair on their own |
 | 5 | xx-xx, villain-xx, xx-villain, villain-villain, hero-villain, hero-hero | boards with four to a flush or straight, boards that show trips or two pair on their own |
 | 6 | hero-xx, xx-villain, villain-villain | the same as 5 |
+| 7 | xx-villain, villain-villain | limped and 4-bet pots, boards that show trips or two pair on their own |
 
-Leading into a player who just bet the turn is in no play. It almost never happens, so nothing can be proven: 93 bets of 41-80% and 66 smaller ones against non-regulars in 2.9 million hands.
+## Leading into the player who bet the turn
+
+Only play 7 does this. With nothing, 41-120% pot, by river card. n is the number of real leads. These rows still include the lines and boards that play 7 skips, except trips or two pair on the board.
+
+| River card | Against a regular | Against an unknown, fish or loose-passive player |
+|---|---|---|
+| Third card of a suit | +492 (+349 to +635), n 1,225 | +8 (-158 to +173), n 910 |
+| Straight card | +87 (-101 to +276), n 773 | -4 (-217 to +210), n 513 |
+| Pairs the board | +43 (-141 to +228), n 784 | +58 (-136 to +253), n 553 |
+| Overcard | +10 (-285 to +304), n 419 | -145 (-468 to +179), n 294 |
+| Blank | +31 (-124 to +187), n 1,196 | -61 (-283 to +160), n 778 |
+
+Play 7 is a floor: every lead that isn't folded to counts as lost. It is measured against what every player who checks nothing wins there, not only regulars, because regulars alone are too few. Against regulars only it is higher (+933, n 269). On flush rivers regulars folded 56.2% to these leads. With no card of the suit in your hand that becomes 56.0%, and 42% is needed.
 
 ## Bigger or smaller
 
@@ -59,6 +73,7 @@ Play 2 used to be an overbet. It wins 95 bb/100 more than the small bet (+17 to 
 | 4 | Folded 39% ± 1, n 9,772 | 22% |
 | 5 | Won 49% ± 3, n 985 | 27% |
 | 6 | Won 50% ± 3, n 1,342 | 27% |
+| 7 | Folded 57% ± 3, n 1,170 | 44% |
 
 ## By stake
 
@@ -70,6 +85,7 @@ Play 2 used to be an overbet. It wins 95 bb/100 more than the small bet (+17 to 
 | 4 | +232 (+179 to +285) | +114 (+80 to +148) | +114 (+58 to +170) | +96 (+30 to +162) | +61 (+35 to +87) |
 | 5 | +374 (+82 to +666) | +458 (+104 to +812) | +954 (+380 to +1527) | +937 (+433 to +1441) | +611 (+269 to +953) |
 | 6 | +541 (+208 to +874) | +526 (-63 to +1115) | +456 (+112 to +801) | +531 (+210 to +852) | +390 (+109 to +670) |
+| 7 | +622 (+251 to +994) | +510 (+152 to +868) | +540 (-5 to +1084) | +477 (+131 to +823) | +587 (+376 to +797) |
 
 ## What loses
 

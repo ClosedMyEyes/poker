@@ -1,0 +1,43 @@
+claim = "First to act against a regular after the turn was checked through: bet up to 40% pot with third pair or worse, ace high or nothing instead of checking. Not in limped pots, not with trips or two pair on the board."
+play = "river.bet_oop_small_weak"
+evidence = "modelled"
+method = 3
+who = "reg"
+direction = "positive"
+
+[filter]
+villain_pool = ["reg"]
+line = ["xx-xx", "hero-xx", "villain-xx"]
+board = ["four to a flush or straight", "paired, flush possible", "paired", "flush possible", "unpaired, no flush"]
+pot_type = ["SRP", "3BP", "4BP+"]
+
+[discovery]
+n = 14818
+players = 4380
+bb100 = 168.32610
+lo = 142.30565
+hi = 194.34656
+se100 = 13.17154
+gain_per_occ_bb = 1.68326
+per_100 = 0.21907
+dealt100 = 0.36876
+eff_players = 154.82190
+margin_pts = 11.66680
+p = 6.05e-26
+whole_pool_bb100 = 156.11311
+rake_included = true
+same_sign_cuts = "6/6"
+
+[discovery.tiers."NL5-25"]
+n = 6625
+bb100 = 166.6006
+lo = 126.6781
+hi = 206.5232
+per_100 = 0.2158
+
+[discovery.tiers."NL50-100"]
+n = 8193
+bb100 = 169.5806
+lo = 134.2406
+hi = 204.9205
+per_100 = 0.2215

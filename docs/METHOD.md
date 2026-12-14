@@ -41,7 +41,7 @@ All checks use the discovery database: 15.6 million hands dealt, 588,706 heads-u
 | Risk | What is done about it | Evidence |
 |---|---|---|
 | The gain comes from weak players in your seat | Measured against regulars only | It matters, in both directions. Overbetting air at a regular wins a regular 444 bb/100 in position and a typical player 289. Betting 41-80% with air at an unknown player wins 85 and 93 |
-| Bets were made in easier spots than the ones checked | Weighted to match, then corrected (steps 3 and 5) | Made-up villains on the real cards, 41-80% bets in position, two rounds. Betting: 57 of 60 ranges held the true gain, air came out 0.05 bb too low. Calling: 45 of 51 held it. Calls with weak pairs came out 0.4 bb per spot too high and with second pair 0.3, so small gains from calling are not trusted |
+| Bets were made in easier spots than the ones checked | Weighted to match, then corrected (steps 3 and 5) | Made-up villains on the real cards, 41-80% bets in position, two rounds. Betting: 57 of 60 ranges held the true gain, air came out 0.05 bb too low. Calling: 45 of 51 held it. Calls with weak pairs came out 0.4 bb per spot too high and with second pair 0.3, so small gains from calling are not trusted. Other sizes: overbets held the truth in 30 of 30 ranges, bets up to 40% in 25 of 30. Every miss at up to 40% said too little, by about 0.2 bb. Calls against overbets came out 3 to 5 bb too high, so none are used |
 | One rare bet decides the price | Spots where almost nobody bets are left out | Before that, one NL5 hand made up most of the uncertainty of small bets when acting first. Without those spots that uncertainty is half as big, and the gain against regulars is 266 bb/100 instead of 376 |
 | Good hands block the hands that would call | Step 4 | Without it, bets with made hands come out 0.2 to 0.4 bb per spot too high |
 | Players picked their bets using something the hand history does not show, such as timing or notes | Not corrected, only checked. Nobody folds the best hands, so for those the chance to call or raise has to come out at 100% | Top 10% of hands against bets in position: 105, 101, 100 and 100% for the four sizes, each ± 5 to 13. Acting first: 99, 99, 97 and 88%, and 79% for regulars against overbets. So overbets when acting first were made in easier spots than the price knows. That is one reason why play 2 in [RIVER.md](RIVER.md) is a small bet, not an overbet |
@@ -68,7 +68,8 @@ Repeat the checks with `python -m mda audit money`, `fake`, `worthless` and `reh
 5. `confirm` first counts hands only. If the test has under 80% power, planning on 70% of the discovery effect, it stops without looking.
 6. Retests get stricter: look k uses alpha 0.05 / (k(k+1)). The playbook reports all looks together, not just the one that passed.
 7. Every test is logged, pass or fail. The playbook also needs a 10% false discovery rate over all claims tested.
-8. Hands dated from `exam_from` on stay closed. `python -m mda exam` opens them once, when the playbook is finished, and prices all confirmed plays as one strategy.
+8. `python -m mda recheck` is the one exception to rule 4. It tests a committed claim once on holdout hands that earlier claims already used. Mark asked for it on 2026-12-13, because new hands were weeks away. Those results carry an asterisk everywhere, never count as confirmed, and don't use up one of the claim's own looks. New hands still have to confirm them.
+9. Hands dated from `exam_from` on stay closed. `python -m mda exam` opens them once, when the playbook is finished, and prices all confirmed plays as one strategy.
 
 The lock prevents accidents. It cannot stop someone from opening the holdout files directly, so don't.
 
@@ -77,7 +78,7 @@ The lock prevents accidents. It cannot stop someone from opening the holdout fil
 Most hands never show their cards, so a play may only be priced in one of these ways:
 
 - **Money.** When the other option is folding, the result of continuing is known from money won, whatever the cards were. If regulars lose money on average by calling somewhere, that loss is the gain of folding.
-- **Floor.** A bluff counts as lost whenever it is not folded to, and it has to beat what the average checked hand wins in matching spots. A bluffing hand is weaker than that average, so the real gain is higher.
+- **Floor.** A bluff counts as lost whenever it is not folded to, and it has to beat what the average checked hand wins in matching spots. A bluffing hand is weaker than that average, so the real gain is higher. River example: leading into a player who bet the turn (`lead_into_bettor`). Only 1 in 8 such spots sees a lead, so bets in other spots say little about it. Check card removal first: real leads often hold the cards that make villain fold.
 - **Habit.** Players who take an action often are compared with players who rarely do, in matching spots, by money won. This also catches what happens on later streets.
 
 ## What this cannot prove

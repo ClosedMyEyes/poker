@@ -336,6 +336,34 @@ def call_instead_of_fold(h, size, hand, seat="oop"):
     return v.assign(value=value, times=times, noise=noise, is_occ=a.called & mine)
 
 
+def lead_into_bettor(h, sizes=("medium", "large"), least=10):
+    """You called a turn bet and act first on the river with nothing. Gain = what leading would have won minus what the check won.
+
+    A floor: the lead counts as lost whenever villain does not fold. What it wins comes from the leads that were made, set
+    against the checks with nothing in the same kind of spot (opponent, river card, board, flop action, pot, stakes). Few
+    players lead here, so this compares with the leads themselves and not with bets in general. `n` counts those leads.
+    """
+    leads = _hero_terms(h[~h["actor_ip"] & (h["turn"] == "opp") & (h["flop"] != "raised") & h["bet"] & h["action"].str.startswith("B")
+                          & h["size"].isin(sizes) & h["response"].isin(["F", "C", "R"])], "opp")
+    after = _hero_terms(h[h["actor_ip"] & (h["turn"] == "actor") & (h["flop"] != "raised")], "actor")
+    v = pd.concat([leads.assign(lead=True), after.assign(lead=False)], ignore_index=True)
+    pot, lead = v["pot_bb"].to_numpy(float), v["lead"].to_numpy(bool)
+    coarse = ["villain_pool", "texture", "board"]
+    fine = v.assign(deep=pd.cut(pot, POT_BINS, labels=False))[[*coarse, "line", "deep", "stake_tier"]].astype(str).agg("|".join, axis=1)
+    spot = fine.where(fine.map(fine[lead].value_counts()).fillna(0) >= least, v[coarse].astype(str).agg("|".join, axis=1)).to_numpy()
+    seen = ~lead & ~v["bet"].to_numpy(bool) & (v["hero_class"].map(KIND_OF) == "air").to_numpy()
+    back = pd.Series(~v["bet"][~lead].astype(bool)).groupby(spot[~lead]).mean()
+    times = np.where(seen, 1 / pd.Series(spot).map(back).fillna(1).clip(0.05).to_numpy(float), 0)                  # after a check villain may bet, and then nothing folds unseen
+    won = np.where(v["response"] == "F", pot - v["rake_bb"], -v["bet_bb"].astype(float))
+    win = pd.Series(won[lead]).groupby(spot[lead]).mean().reindex(pd.unique(spot)).to_dict()
+    mean, many, made = pd.Series(spot).map(win).to_numpy(float), pd.Series(times).groupby(spot).sum(), pd.Series(lead).groupby(spot).sum()
+    weight = pd.Series(spot).map(many / made.where(made > 0)).to_numpy(float)
+    ok = ~np.isnan(mean) & (pd.Series(spot).map(made).to_numpy() >= least)       # spots where almost nobody leads are left out
+    kept = np.where(v["hero_won"] & v["villain_won"], 0.5, v["hero_won"].astype(float)) * (pot - v["rake_bb"])
+    value = np.where(lead, weight * (won - mean), np.where(seen, times * mean - kept, 0))
+    return v.assign(value=value, times=times, is_occ=lead, pot_size=pd.cut(pot, POT_BINS, labels=POT_SIZES).astype(object))[ok & (lead | seen)].reset_index(drop=True)
+
+
 def _fold(text, tiers):
     return Play(text, lambda h: fold_instead_of_call(h, tiers), FACING_DIMS, "observed")
 
@@ -362,6 +390,8 @@ def _call(size, hand, seat):
 
 
 PLAYS = {
+    "lead_into_bettor": Play("Out of position, you called a turn bet: bet 41-120% pot on the river with no pair, worse than ace high instead of checking",
+                             lead_into_bettor, ("stake", "stake_tier", "villain_pool", "pot_type", "pfr", "line", "matchup", "texture", "board", "high", "pot_size"), "floor"),
     "fold_one_pair": _fold("Fold one-pair hands to a river bet instead of calling", ONE_PAIR),
     "fold_weak_pair": _fold("Fold second pair or worse to a river bet instead of calling", ["weak_pair"]),
     "fold_air": _fold("Fold no-pair hands to a river bet instead of calling", ["air"]),

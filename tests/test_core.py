@@ -491,3 +491,30 @@ def test_a_spot_belongs_to_the_first_claim_that_covers_it(monkeypatch):
 def test_old_claims_must_be_registered_again():
     with pytest.raises(SystemExit, match="older way"):
         registry.confirm("river-fold-pair-overbet")
+
+
+def test_reused_holdout_hands_never_confirm_a_claim(monkeypatch):
+    """They do not count as one of the claim's looks either, so the real test on new hands is not made harder."""
+    e = dict(id="x", method=registry.METHOD, reused=True, passed=True, alpha=0.025, p_one_sided=1e-9, bb100=1.0)
+    monkeypatch.setattr(registry, "log_entries", lambda: [e])
+    assert registry.results() == {} and list(registry.rechecked()) == ["x"]
+    monkeypatch.setattr(registry, "read", lambda i: ({"method": registry.METHOD, "play": "river.fold_air"}, ""))
+    monkeypatch.setattr(registry, "frozen_commit", lambda i: ("c", pd.Timestamp("2026-01-01", tz="UTC")))
+    with pytest.raises(SystemExit, match="already"):
+        registry.recheck("x")
+
+
+def test_leading_into_a_turn_bettor_counts_every_call_as_lost():
+    """30 leads of 10 bb into 20, folded to 20 times. Checking nothing wins one pot in four."""
+    def spot(i, bet, response="F", won=False):
+        me = dict(actor=i, opp=1000 + i % 7, actor_class="air_nothing", opp_class="top_pair", actor_won=won, opp_won=not won)
+        them = dict(actor=1000 + i % 7, opp=i, actor_class="top_pair", opp_class="air_nothing", actor_won=not won, opp_won=won)
+        return {"id_hand": i, "date": pd.Timestamp("2025-01-01"), "stake": "NL10", "stake_tier": "NL5-25", "actor_ip": not bet, "pot_type": "SRP", "pfr": "opp" if bet else "actor", "flop": "xx",
+                "turn": "opp" if bet else "actor", "actor_pos": "BB", "opp_pos": "BTN", "bet": bet, "action": "B" if bet else "X", "response": response if bet else None, "pot_bb": 20.0,
+                "bet_bb": 10.0 if bet else None, "rake_bb": 1.0, "size": "medium" if bet else None, "spr": 3.0, "depth": "x", "texture": "flush_completing", "actor_pool": "reg", "opp_pool": "reg",
+                "opp_river": "average", "actor_tier": "none", "opp_tier": "none", **(me if bet else them)}
+    h = pd.DataFrame([spot(i, True, "F" if i % 3 else "C") for i in range(30)] + [spot(100 + i, False, won=i % 4 == 0) for i in range(40)])
+    h = h.assign(**{**{c: 0 for c in (*river.BOARD, *river.CARDS, *river.EARLY, *river.MIX, *(f"{side}_{c}" for side in ("actor", "opp") for c in ("1", "2", *river.OWN)))}, "b_suit_river": 3, "b_rank1": 12})
+    r = river.lead_into_bettor(h)
+    assert r["is_occ"].sum() == 30 and r["times"].sum() == 40
+    assert r["value"].sum() / 40 == pytest.approx((2 / 3 * 19 - 1 / 3 * 10) - 0.25 * 19)

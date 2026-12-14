@@ -6,6 +6,9 @@
    the outcome, pass or fail, to results/holdout_log.jsonl. Nothing is ever removed from that log.
 4. The newest holdout hands are reserved. `exam` opens them once, when the playbook is finished, and prices
    all confirmed plays as one strategy.
+
+`recheck` is the exception: it tests a committed claim on holdout hands that earlier claims already used. Its results
+are marked as reused in the log, never count as confirmed, and do not use up one of the claim's own looks.
 """
 import hashlib
 import json
@@ -47,11 +50,11 @@ def log_entries():
     return [json.loads(x) for x in LOG.read_text().splitlines() if x.strip()] if LOG.exists() else []
 
 
-def by_tier(rows, players, flt, who):
-    """The same claim per stake tier. Shown next to the result, not tested separately."""
+def by_tier(rows, players, flt, who, by="stake_tier"):
+    """The same claim per stake tier, or per stake. Shown next to the result, not tested separately."""
     out = {}
-    for t in sorted(select(rows, flt)["stake_tier"].unique(), key=lambda t: int(t[2:].split("-")[0].rstrip("+"))):
-        r = evaluate(rows, players, {**flt, "stake_tier": [t]}, who)
+    for t in sorted(select(rows, flt)[by].unique(), key=lambda t: int(t[2:].split("-")[0].rstrip("+"))):
+        r = evaluate(rows, players, {**flt, by: [t]}, who)
         if r:
             out[t] = {"n": r["n"], **{k: round(float(r[k]), 4) for k in ("bb100", "lo", "hi", "per_100")}}
     return out
@@ -150,7 +153,7 @@ _last = {}
 def _unopened(area, since):
     """The holdout hands a claim may be tested on, and the players. Claims with the same hands share them, so nothing is priced twice."""
     known, seen = db.load("discovery", area)["hand_no"], opened(area)
-    if len(seen) < max([e.get("opened", 1) for e in log_entries() if e.get("area", "river") == area], default=0):
+    if len(seen) < max([e.get("opened", 1) for e in log_entries() if e.get("area", "river") == area and not e.get("reused")], default=0):
         raise SystemExit(f"The log shows earlier looks that opened_{area}.parquet does not know about. Restore that file first.")
     with db.open_holdout():
         h, players = db.load("holdout", area), db.load("holdout", "players")
@@ -161,13 +164,54 @@ def _unopened(area, since):
     return _last["hands"]
 
 
-def confirm(hid, force=False):
+def _claim(hid):
     hyp, digest = read(hid)
     if hyp.get("method", 1) != METHOD:
         raise SystemExit(f"{hid} was registered under an older way of measuring gains. Register it again under a new id.")
-    commit, since = frozen_commit(hid)
-    mod, play = get_play(hyp["play"])
-    past = [e for e in log_entries() if e["id"] == hid]
+    return hyp, digest, *frozen_commit(hid), *get_play(hyp["play"])
+
+
+def _log(entry):
+    LOG.parent.mkdir(exist_ok=True)
+    with open(LOG, "a", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(entry) + "\n")
+    return entry
+
+
+def _numbers(r, p, alpha):
+    return {**{k: round(float(r[k]), 5) for k in ("bb100", "lo", "hi", "se100", "gain_per_occ_bb", "per_100", "dealt100", "margin_pts") if k in r},
+            "n": r["n"], "players": r["players"], "p_one_sided": p, "passed": bool(p < alpha)}
+
+
+def recheck(hid):
+    """Once per claim, on every holdout hand outside discovery, whether or not an earlier claim has used it."""
+    hyp, digest, commit, _, mod, play = _claim(hid)
+    if any(e["id"] == hid for e in log_entries()):
+        raise SystemExit(f"{hid} has been tested already.")
+    known = db.load("discovery", mod.NAME)["hand_no"]
+    with db.open_holdout():
+        h, players = db.load("holdout", mod.NAME), db.load("holdout", "players")
+    if h["hand_no"].isna().any() or not len(known):
+        raise SystemExit("Hand numbers are needed to prove the two databases do not overlap. Re-run the extract.")
+    if "reused" not in _last:
+        _last["reused"] = keep(h, players, ~h["hand_no"].isin(set(known.dropna())))
+    h, players = _last["reused"]
+    flt, who, now = hyp["filter"], hyp["who"], datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rows = play.score(h)
+    r, alpha = evaluate(rows, players, flt, who), look_alpha(1)
+    open_hands(mod.NAME, h["hand_no"], now)
+    return _log({"id": hid, "area": mod.NAME, "method": METHOD, "reused": True, "who": who, "when": now, "commit": commit, "spec": digest, "opened": 0, "alpha": alpha,
+                 **_numbers(r, one_sided(r, 1 if hyp["direction"] == "positive" else -1), alpha),
+                 "tiers": by_tier(rows, players, flt, who), "stakes": by_tier(rows, players, flt, who, "stake")})
+
+
+def rechecked():
+    return {e["id"]: e for e in log_entries() if e.get("reused") and e.get("method", 1) == METHOD}
+
+
+def confirm(hid, force=False):
+    hyp, digest, commit, since, mod, play = _claim(hid)
+    past = [e for e in log_entries() if e["id"] == hid and not e.get("reused")]
     look = 1 + len(past)
     alpha = look_alpha(look)
     h, players = _unopened(mod.NAME, max([since] + [pd.Timestamp(e["when"]) for e in past]))
@@ -182,16 +226,9 @@ def confirm(hid, force=False):
     r = evaluate(rows, players, flt, who)
     p = one_sided(r, 1 if hyp["direction"] == "positive" else -1)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    entry = {"id": hid, "area": mod.NAME, "method": METHOD, "who": who, "when": now, "commit": commit, "spec": digest,
-             "look": look, "alpha": alpha, "power": round(pw, 2), "opened": open_hands(mod.NAME, h["hand_no"], now),
-             "hands_dealt": player_hands(players, flt, who),
-             **{k: round(float(r[k]), 5) for k in ("bb100", "lo", "hi", "se100", "gain_per_occ_bb", "per_100", "dealt100", "margin_pts") if k in r},
-             "n": r["n"], "players": r["players"], "p_one_sided": p, "passed": bool(p < alpha),
-             "tiers": by_tier(rows, players, flt, who)}
-    LOG.parent.mkdir(exist_ok=True)
-    with open(LOG, "a", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(entry) + "\n")
-    return entry
+    return _log({"id": hid, "area": mod.NAME, "method": METHOD, "who": who, "when": now, "commit": commit, "spec": digest,
+                 "look": look, "alpha": alpha, "power": round(pw, 2), "opened": open_hands(mod.NAME, h["hand_no"], now),
+                 "hands_dealt": player_hands(players, flt, who), **_numbers(r, p, alpha), "tiers": by_tier(rows, players, flt, who)})
 
 
 def results():
@@ -199,7 +236,7 @@ def results():
     look that passed would flatter a claim that failed before."""
     out = {}
     for e in log_entries():
-        if e.get("method", 1) == METHOD:
+        if e.get("method", 1) == METHOD and not e.get("reused"):
             out.setdefault(e["id"], []).append(e)
     q = dict(zip(out, bh([min(1, e[-1]["p_one_sided"] * 0.05 / e[-1]["alpha"]) for e in out.values()])))
     for i, looks in out.items():

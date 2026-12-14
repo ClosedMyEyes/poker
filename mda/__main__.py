@@ -11,6 +11,7 @@
                                  one row per value, and whether the difference is real
   propose ID PLAY --claim TEXT [--where size=large,overbet stake_tier=NL5-25]
   confirm ID [ID ...] [--force]  test committed hypotheses on unopened holdout hands
+  recheck ID [ID ...]            once per claim, on holdout hands that earlier claims already used. Never counts as confirmed
   playbook                       rebuild docs/PLAYBOOK.md
   audit money|fake|worthless|rehearse [--size small|medium|large|overbet]
                                  try to catch the method flattering its results (discovery)
@@ -82,6 +83,7 @@ def main():
     c = sub.add_parser("confirm")
     c.add_argument("id", nargs="+")
     c.add_argument("--force", action="store_true", help="test even when there are too few hands (uses up a look)")
+    sub.add_parser("recheck").add_argument("id", nargs="+")
     a = ap.parse_args()
     pd.set_option("display.width", 250, "display.max_columns", 30, "display.max_colwidth", 70)
 
@@ -141,6 +143,10 @@ def main():
         from .registry import confirm, read
         for i in sorted(a.id, key=lambda i: read(i)[0]["play"]):                  # claims about the same bet share its price
             print(json.dumps(confirm(i, a.force), indent=1), flush=True)
+    elif a.cmd == "recheck":
+        from .registry import read, recheck
+        for i in sorted(a.id, key=lambda i: read(i)[0]["play"]):
+            print(json.dumps(recheck(i), indent=1), flush=True)
     elif a.cmd == "playbook":
         from .playbook import build
         print("Wrote", build().relative_to(ROOT))

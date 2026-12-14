@@ -1,0 +1,84 @@
+"""python -m mda.library <command>
+
+  update [--no-pull]      fetch new search hands, rebuild, rank every spot, judge every cell again, and say which verdicts changed
+  spots [--top 30]        the spots that hold the most money, and which of them have GTO numbers
+  flags [--node TEXT]     only the cells worth reading
+  look FLOP [--who fish]  everything the library knows about one flop, e.g. look T65 or look "T65 two-tone"
+  page                    write the page for Mark to data/library/page/ (short list, flop lookup, what to read next)
+  audit                   false flags among players who play exactly GTO, planted leaks, and old hands against new hands
+
+Reads the search database only, never the holdout. Everything it writes is in data/library/, which stays on this PC.
+"""
+import argparse
+import sys
+
+import numpy as np
+import pandas as pd
+
+from . import audit, copy, decisions, flops, page, preflop, rank, scan, store
+
+SHOW = ["node", "who", "group", "size", "stake", "action", "n", "players", "pool", "gto", "gap", "lo", "hi", "verdict", "needs", "differs"]
+
+
+def show(t, cols):
+    pd.set_option("display.width", 250, "display.max_columns", 40, "display.max_rows", 500, "display.max_colwidth", 90)
+    print(t[cols].round(1).to_string(index=False) if len(t) else "nothing")
+
+
+def update(a):
+    if not a.no_pull and copy.pull():
+        decisions.build()
+        preflop.build()
+    spots = rank.rank()
+    t, cells, nodes, _, short = store.run_nodes()
+    changed = store.save(t, cells, nodes, spots, short)
+    print(f"{len(spots):,} spots ranked, {len(t):,} cells judged, {int((t['verdict'] == 'GAP').sum())} gaps, {len(short)} lines on the short list, {len(changed)} verdicts changed")
+    show(changed.head(60), store.KEY + ["n_before", "verdict_before", "n", "verdict", "gap"]) if len(changed) else None
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    p = argparse.ArgumentParser(prog="mda.library", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="cmd", required=True)
+    s.add_parser("update").add_argument("--no-pull", action="store_true")
+    s.add_parser("spots").add_argument("--top", type=int, default=30)
+    s.add_parser("flags").add_argument("--node", default="")
+    x = s.add_parser("look")
+    x.add_argument("flop")
+    x.add_argument("--who")
+    x.add_argument("--sizes", action="store_true", help="also per bet size")
+    s.add_parser("page")
+    s.add_parser("audit").add_argument("--rounds", type=int, default=5)
+    a = p.parse_args()
+    if a.cmd == "update":
+        update(a)
+    elif a.cmd == "spots":
+        show(store.read("select * from spots where one_spot = 1 order by rank limit ?", [a.top]), ["rank", "spot", "share", "share_so_far", "per_1000_hands", "avg_pot_bb", "gto"])
+    elif a.cmd == "flags":
+        show(store.read("select * from short_list where node like ? order by node, action, step", [f"%{a.node}%"]), ["reads_as"] + SHOW + ["beyond", "steady"])
+    elif a.cmd == "page":
+        page.write()
+    elif a.cmd == "look":
+        f = flops.table()
+        hit = f[(f["flop"] == a.flop) | (f["ranks"] == a.flop) | f["flop"].str.startswith(a.flop + " ")]
+        if hit.empty:
+            raise SystemExit("No such flop. Write it like T65, \"T65 two-tone\" or \"T65 aab\" (same letter = same suit)")
+        for r in hit.drop_duplicates("ranks").itertuples():
+            print(f"\n{r.ranks}: {r.kind}; {r.board}")
+            q = "select * from scan where stake = ? and site = ? and ((level='ranks' and \"group\"=?) or (level='kind' and \"group\"=?) or (level='board' and \"group\"=?))"
+            t = store.read(q + (" and who=?" if a.who else ""), [scan.ALL_STAKES, scan.ALL_SITES, r.ranks, r.kind, r.board] + ([a.who] if a.who else []))
+            if not a.sizes:
+                t = t[(t["size"] == scan.ALL_SIZES) & ~t["action"].str.startswith("bet ")]
+            show(t.assign(o=t["level"].map({"ranks": 0, "kind": 1, "board": 2})).sort_values(["node", "action", "who", "size", "o"]), SHOW)
+    else:
+        _, _, _, keep, _ = store.run_nodes(log=False)
+        print(audit.false_flags([(k, *v) for k, v in keep.items() if not k.startswith("pre_")], a.rounds).groupby("node").mean(numeric_only=True).round(1).to_string())
+        for k, v in keep.items():
+            for part, g in audit.halves(k, *v, levels=("all",) if k.startswith("pre_") else flops.LEVELS).groupby("part", sort=False):
+                side = np.sign(g["gap"])
+                print(f"{k}, {part}: {len(g)} gaps in the older hands, {100 * (np.sign(g['gap_new']) == side).mean():.0f}% point the same way in the newer ones, "
+                      f"where they are {100 * (g['gap_new'] * side).sum() / g['gap'].abs().sum():.0f}% as big")
+
+
+if __name__ == "__main__":
+    main()

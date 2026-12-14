@@ -44,6 +44,7 @@ Gains are measured against a typical regular. Add `--seat all` to see the whole 
 | `mda/deal.py` | Every possible hand on a board at once: what it makes, what it beats, what it blocks |
 | `mda/registry.py` | Frozen hypotheses, the only access to the holdout, and the final exam |
 | `mda/audit.py` | Attempts to catch the method flattering its results |
+| `mda/library/` | Pool against GTO for every spot, see [LIBRARY.md](docs/LIBRARY.md) |
 | `hypotheses/` | One file per claim, committed before testing |
 | `results/` | The append-only holdout log. Scan tables also land here but stay local |
 | `data/`, `.secrets/` | Hands and password, local only |

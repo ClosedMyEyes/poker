@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poker master library</title>
+<meta name="claude:search" content="A poker research page that compares how a player pool plays with game theory optimal play, spot by spot. Shows a short list of the biggest differences with pool and GTO markers on a 0 to 100% line, a flop lookup by ranks, suits and player type, and a ranked list of which spots to study next. Also known as a pool leak report or MDA dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,600;112,700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151315);--ink:light-dark(#17181c,#f1eeee);--soft:light-dark(#5b5d66,#b3adb0);--line:light-dark(#dddde1,#3a3539);--track:light-dark(#ececef,#2b272a);--field:light-dark(#8f0d23,#5d0b1a);--reg:light-dark(#c4122f,#e8566b);--weak:light-dark(#1f6fb2,#4a94d6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,52px);padding-inline:max(5vw,16px)}.in{max-width:1180px;margin:auto}
+header{background:var(--field);color:#fff}
+h1{font-size:clamp(34px,5.2vw,52px);line-height:1.05;margin:0 0 14px;font-weight:700;font-stretch:112%;text-wrap:balance}
+h2{font-size:clamp(23px,2.8vw,30px);line-height:1.15;margin:0 0 6px;font-weight:700;font-stretch:112%;text-wrap:balance}
+h3{font-size:18px;margin:26px 0 6px}h4{font-size:15px;margin:0;font-weight:600}
+p{max-width:68ch;margin:0 0 12px}.soft{color:var(--soft);font-size:14px}
+header p{font-size:18px;max-width:60ch}.figs{display:flex;flex-wrap:wrap;gap:14px 40px;margin:22px 0 0}.figs div{font-size:14px}.figs b{display:block;font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums}
+section+section{border-top:1px solid var(--line)}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;margin:10px 0 14px}.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{width:14px;height:14px;border-radius:50%;flex:none}.key i.g{width:4px;height:18px;border-radius:2px;background:var(--ink)}.reg{background:var(--reg)}.weak{background:var(--weak)}.key i.weak,.dot.weak{border-radius:3px}
+.ov{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr);gap:4px 22px;align-items:center}.ov>a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px;font-size:15px;padding-block:7px}
+.track{position:relative;height:30px}.track::before{content:"";position:absolute;inset:13px 0;height:4px;background:var(--track);border-radius:2px}
+.gap{position:absolute;top:13px;height:4px}.dot{position:absolute;top:8px;width:14px;height:14px;margin-left:-7px;border-radius:50%;box-shadow:0 0 0 2px var(--bg)}
+.tick{position:absolute;top:4px;width:4px;height:22px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--bg)}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 44px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;padding:9px 0 5px;border-top:1px solid var(--line)}.row .track{grid-column:1/-1}
+.row.top{border-top:3px solid var(--ink)}.row.top h4{font-size:17px}.row b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.row em{font-style:normal;color:var(--soft);font-size:14px;font-weight:400}.row small{grid-column:1/-1;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+.row.dim .dot,.row.dim .gap{opacity:.45}
+button,select,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:6px;min-height:44px;padding:0 14px}
+button{cursor:pointer;font-weight:600}:is(button,select,input,a,summary):focus-visible{outline:3px solid var(--weak);outline-offset:2px}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0}label{font-size:14px;font-weight:600;display:grid;gap:4px}#f-ranks{width:7em;text-transform:uppercase}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}th{font-size:13px;color:var(--soft);font-weight:600;text-align:left;vertical-align:bottom}td,th{padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}td:first-child{font-weight:600}
+caption{text-align:left;font-weight:700;font-size:17px;padding:20px 0 4px}.yes{font-weight:700}
+.next{display:grid;grid-template-columns:minmax(0,1fr) 4.2em;gap:2px 12px;font-size:15px;padding:7px 0;border-top:1px solid var(--line)}.next b{text-align:right;font-variant-numeric:tabular-nums}.next i{display:block;height:6px;border-radius:0 3px 3px 0;background:var(--ink)}.next.have i{background:var(--reg)}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600;min-height:30px}dt{font-weight:600}dd{margin:0 0 10px;max-width:68ch}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.cols>div+div{margin-top:26px}.ov{grid-template-columns:minmax(0,1fr);gap:0}.ov .axis{display:none}.ov>a{padding:10px 0 0}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soft);font-weight:400}}
+</style></head><body>
+<header class="band"><div class="in"><h1>Where the pool leaves GTO</h1><p id="lead"></p><div class="figs" id="figs"></div></div></header>
+<main>
+<section class="band"><div class="in"><h2>Over all flops</h2><p>How often each group takes the action, from 0 to 100% of the time. The further a marker is from the upright GTO bar, the bigger the gap. Tap a line for the exceptions under it.</p>
+<div class="key"><span><i class="reg"></i>Regulars</span><span><i class="weak"></i>Weak players (fish, loose-passive, under 300 hands)</span><span><i class="g"></i>GTO</span></div><div class="ov" id="ov"></div></div></section>
+<section class="band" id="lookup"><div class="in"><h2>Look up a flop</h2><p>Type the three ranks. Each table goes from this exact flop to wider groups of flops, so you can see where there are enough hands to say something.</p>
+<form id="form"><label for="f-ranks">Ranks<input id="f-ranks" value="T65" maxlength="3" autocomplete="off" spellcheck="false"></label><label for="f-suits">Suits<select id="f-suits"><option>two-tone<option>rainbow<option>one suit</select></label><label for="f-who">Player<select id="f-who"><option value="2">Fish<option value="0">Regulars<option value="1">All weak players<option value="3">Loose-passive</select></label></form><div id="out" aria-live="polite"><p class="soft">Loading the flops…</p></div></div></section>
+<div id="spots"></div>
+<section class="band" id="next"><div class="in"><h2>Which GTO numbers to read next</h2><p>Spots ranked by how often they come up times the size of the pot, as a share of all the money in play. Red means the library already has GTO numbers for it.</p><div class="cols" id="nx"></div></div></section>
+<section class="band"><div class="in"><h2>How to read this</h2>
+<dl><dt>This shows where to look, not what earns</dt><dd>A gap says the pool is not at GTO. A play built on it still has to be priced and pass the test on unseen hands.</dd>
+<dt>Trust the direction more than the size</dt><dd>Gaps found in the older half of the hands all pointed the same way in the newer half, but were 56 to 90% as big. The smaller the number of hands, the more a gap shrinks.</dd>
+<dt>Overall first, then the exceptions</dt><dd>A line under the overall line is only there because it says something new: the gap is stronger there, smaller, gone, or goes the other way.</dd>
+<dt>"Extra for a bluff"</dt><dd>What a bluff with nothing earns more than it would against GTO, in big blinds per 100 times you make it. It is the most the gap can be worth, before anything that happens on later streets.</dd>
+<dt>No spot is ever closed</dt><dd>Each group of flops, player type and bet size has its own verdict with its own number of hands. "Not enough hands" is judged again every time hands are added.</dd></dl></div></section>
+</main>
+<script>{
+const D=/*DATA*/null;
+const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),N=x=>Number(x).toLocaleString('en-US'),S=x=>(x>0?'+':x<0?'−':'')+Math.abs(x);
+const ACT={fold:'folds',raise:'raises',bet:'bets'},AS={stronger:'stronger here',smaller:'smaller here','not here':'not here','other way':'the other way here','on its own':'only here'};
+const cap=s=>s[0].toUpperCase()+s.slice(1),short=w=>w.replace(/^.*?\. (?=Flop|Turn|River)/,''),id=(s,a)=>'s-'+D.spots.indexOf(s)+'-'+a;
+const track=(p,g,c)=>`<div class="track"><span class="gap ${c}" style="left:${Math.min(p,g)}%;width:${Math.abs(p-g)}%"></span><span class="tick" style="left:${g}%"></span><span class="dot ${c}" style="left:${p}%"></span></div>`;
+const all=D.spots.flatMap(s=>s.blocks.map(b=>({s,b}))),cb=all.find(x=>x.b.action=='bet'),bf=all.find(x=>x.b.action=='fold'&&x.s.node.endsWith(' xb'));
+$('#lead').textContent=(cb?`When the button raises and only the big blind calls, regulars on the button bet the flop ${Math.round(cb.b.sides[0].top.pool)}% of the time after a check. GTO bets ${Math.round(cb.b.sides[0].top.gto)}%. `:'')+(bf?`Regulars in the big blind then fold ${Math.round(bf.b.sides[0].top.pool)}% instead of ${Math.round(bf.b.sides[0].top.gto)}%.`:'');
+$('#figs').innerHTML=[[N(D.hands),'hands searched'],[N(D.cells),'groups judged one by one'],[N(D.short),'lines worth reading'],[D.at.slice(0,10),'last update'+(D.changed?`, ${N(D.changed)} verdicts changed`:'')]].map(([a,b])=>`<div><b>${E(a)}</b>${E(b)}</div>`).join('');
+$('#ov').innerHTML=all.map(({s,b})=>{const [r,w]=b.sides.map(x=>x.top);return `<a href="#${id(s,b.action)}">${E(short(s.words))}: ${ACT[b.action]}</a><div class="track" role="img" aria-label="Regulars ${r.pool}%, weak players ${w.pool}%, GTO ${r.gto}%"><span class="tick" style="left:${r.gto}%"></span><span class="dot weak" style="left:${w.pool}%"></span><span class="dot reg" style="left:${r.pool}%"></span></div>`}).join('')+'<span></span><div class="axis"><span>0%</span><span>50%</span><span>100%</span></div>';
+const bluff=(l,a)=>a=='fold'&&l.bb!=null?` Extra for a bluff: ${S(l.bb)} bb per 100.`:'';
+const row=(l,a,c,top)=>{const real=top?l.as=='GAP':l.as!='not here',name=top?'All flops':[l.who==='regulars'||l.who==='weak players'?'':cap(l.who)+(l.where?': ':''),l.where].join('');
+return `<div class="row${top?' top':''}${real?'':' dim'}"><h4>${E(top&&a.pre?'All hands':cap(name||'all flops'))} <em>${E(top?(real?'':l.as=='no gap'?'no gap':'not enough hands'):AS[l.as]||l.as)}</em></h4><b>${S(l.gap)}</b>${track(l.pool,l.gto,c)}<small>${l.pool}% against ${l.gto}% in GTO. ${N(l.n)} hands, gap between ${S(l.lo)} and ${S(l.hi)}.${bluff(l,a.a)}</small></div>`};
+$('#spots').innerHTML=D.spots.map(s=>`<section class="band"><div class="in"><h2>${E(s.words)}</h2><p class="soft">${N(s.judged)} of ${N(s.decisions)} decisions could be compared. The rest used a size without GTO numbers.</p>${s.blocks.map(b=>`<h3 id="${id(s,b.action)}">How often the player ${ACT[b.action]}</h3><div class="cols">${b.sides.map((d,i)=>{const c=i?'weak':'reg',a={a:b.action,pre:s.node.startsWith('pre_')};return `<div><div class="key"><span><i class="${c}"></i><strong>${cap(d.who)}</strong></span></div>${row(d.top,a,c,1)}${d.lines.slice(0,5).map(l=>row(l,a,c)).join('')}${d.lines.length>5?`<div hidden>${d.lines.slice(5).map(l=>row(l,a,c)).join('')}</div><button type="button" class="more">Show ${d.lines.length-5} more</button>`:''}</div>`}).join('')}</div>`).join('')}</div></section>`).join('');
+$('#spots').addEventListener('click',e=>{if(e.target.matches('.more')){e.target.previousElementSibling.hidden=false;e.target.remove()}});
+$('#nx').innerHTML=[['Before the flop: one chart each',D.next.before],['After the flop: one report on 184 flops each',D.next.after]].map(([t,l])=>{const m=Math.max(...l.map(x=>x.share));return `<div><h3>${t}</h3>${l.map(x=>`<div class="next${x.gto?' have':''}"><span>${E(x.spot.replace('Preflop: ',''))}${x.gto?' (have it)':''}</span><b>${x.share.toFixed(2)}%</b><i style="width:${100*x.share/m}%"></i></div>`).join('')}</div>`}).join('');
+let L,F;
+const look=()=>{if(!L)return;const r=$('#f-ranks').value.toUpperCase().replace(/10/g,'T').split('').sort((a,b)=>'AKQJT98765432'.indexOf(a)-'AKQJT98765432'.indexOf(b)).join(''),f=F.get(r+' '+$('#f-suits').value),w=+$('#f-who').value;
+if(!f){$('#out').innerHTML=`<p>There is no ${E($('#f-suits').value)} flop with ranks “${E(r)}”. Use three of A K Q J T 9 8 7 6 5 4 3 2, such as K72.</p>`;return}
+const G=[['ranks',f[0],'This flop: '+f[0]],['kind',f[1],cap(f[1])],['board',f[2],cap(f[2])],['all','all flops','All flops']];
+$('#out').innerHTML=D.spots.filter(s=>!s.node.startsWith('pre_')).map((s,i)=>`<table class="stack"><caption>${E(short(s.words))}</caption><thead><tr><th>Flops<th>Action<th>Pool<th>GTO<th>Hands<th>Verdict</thead><tbody>${G.flatMap(g=>s.blocks.map(b=>{const x=L.get([i,b.action,w,g[0],g[1]].join('|'));return `<tr><td data-l="Flops">${E(g[2])}</td><td data-l="Action">${cap(ACT[b.action])}</td>`+(x?`<td data-l="Pool">${x[7]<40?'–':x[5]+'%'}</td><td data-l="GTO">${x[6]}%</td><td data-l="Hands">${N(x[7])}</td><td data-l="Verdict" class="${x[8]==2?'yes':''}">${x[8]==2?`Gap ${S(+(x[5]-x[6]).toFixed(1))}`:x[8]==1?'No gap':'Not enough hands'+(x[9]?x[9]>x[7]?`, needs about ${N(x[9])}`:'':'. The GTO number is an estimate, read this flop first')}</td>`:'<td data-l="Pool">–</td><td data-l="GTO">–</td><td data-l="Hands">0</td><td data-l="Verdict">No hands yet</td>')+'</tr>'})).join('')}</tbody></table>`).join('')};
+$('#form').addEventListener('input',look);$('#form').addEventListener('submit',e=>{e.preventDefault();look()});
+Promise.all(['lookup.json','flops.json'].map(u=>fetch(u).then(r=>r.json()))).then(([l,f])=>{L=new Map(l.map(x=>[x.slice(0,5).join('|'),x]));F=new Map(f.map(x=>[x[0],x]));look()}).catch(()=>{$('#out').innerHTML='<p>The flop data did not load. Reload the page to try again.</p>'});
+}</script></body></html>

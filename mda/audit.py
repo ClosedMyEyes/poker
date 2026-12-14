@@ -146,12 +146,12 @@ def rehearse(h, players, name="fold_one_pair", worth=True, repeats=40, seed=0, w
     return res
 
 
-def run(what, h, raw, players):
+def run(what, h, raw, players, size="medium"):
     show = lambda x: print(pd.DataFrame([x] if isinstance(x, dict) else x).round(3).to_string(index=False), flush=True)
     if what == "money":
         show(money(h, raw))
     elif what == "fake":
-        print(fake(h).round(3).to_string())
+        print(fake(h, size).round(3).to_string())
     elif what in ("worthless", "rehearse"):
         for name in ("fold_one_pair", "fold_weak_pair"):
             show(rehearse(h, players, name, worth=what == "rehearse"))

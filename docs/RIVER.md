@@ -8,51 +8,75 @@ Discovery database: 2,883,185 hands, NL5 to NL100, heads-up rivers. Every gain i
 
 | # | Play | Gain | Nothing skipped | n | Once in |
 |---|---|---|---|---|---|
-| 1 | Bet 121-250% pot with no pair or a pair below second pair, against a regular, last | +409 (+313 to +505) | +317 (+241 to +392) | 15,984 | 606 hands |
-| 2 | The same, first | +283 (+208 to +357) | +252 (+160 to +345) | 13,790 | 479 hands |
-| 3 | Bet 41-80% pot with no pair and no best card, against an unknown, fish or loose-passive player, last | +147 (+125 to +170) | +114 (+88 to +141) | 8,779 | 1,104 hands |
-| 4 | The same, first | +111 (+93 to +129) | +102 (+79 to +125) | 9,686 | 681 hands |
-| 5 | Call a 41-80% bet with second pair against an unknown player or a fish, after you check | +604 (+453 to +754) | +502 (+381 to +623) | 1,394 | 12,811 hands |
-| 6 | The same, when they bet first | +489 (+345 to +633) | +392 (+279 to +504) | 2,002 | 8,961 hands |
+| 1 | Bet 121-250% pot with nothing, ace high or third pair or worse, against a regular, last | +409 (+313 to +505) | +317 (+241 to +392) | 15,984 | 606 hands |
+| 2 | Bet up to 40% with the same hands, against a regular, first, after the turn was checked | +168 (+142 to +194) | +177 (+145 to +208) | 14,818 | 456 hands |
+| 3 | Bet 41-80% pot with nothing, against an unknown, fish or loose-passive player, last | +148 (+125 to +170) | +114 (+88 to +141) | 8,746 | 1,108 hands |
+| 4 | Bet up to 40% with nothing, against the same players, first | +103 (+85 to +122) | +109 (+82 to +136) | 7,927 | 829 hands |
+| 5 | Call a 41-80% bet with second pair against an unknown player or a fish, after you check | +640 (+466 to +814) | +502 (+381 to +623) | 985 | 17,341 hands |
+| 6 | The same, when they bet first | +472 (+316 to +628) | +392 (+279 to +504) | 1,342 | 12,748 hands |
 
-The skipped spots were picked on the same hands, so the first column is a little too high.
++409 means 4.09 bb more each time the spot comes up. The skipped spots were picked on the same hands, so the first column can be a little too high.
 
-Play 2 is the least certain. Regulars held fewer strong hands than expected where players really overbet, so those may have been easier spots. If that goes for every calling hand, it is worth about +110. The estimate from money won alone, without cards, is +0.29 pots per overbet (+0.11 to +0.48).
+**Hands.** Only a pair made with your own cards counts. A pair on the board never makes "a pair" or "two pair": Q9 on KQ552 is second pair, JT there is nothing. Paired boards are in every play. "Ace high" means king high when the board has an ace.
 
 Plays 5 and 6 may be 35 to 45 too high: calls with second pair came out that much too high on made-up players with a known answer.
 
-- **Plays 1 and 2 skip** boards that show trips or two pair on their own, a villain who bet the turn, any raise on the flop or turn, limped pots, and regulars who call more rivers than average.
-- **Plays 3 and 4 skip** boards that show trips or two pair on their own, any raise on the flop or turn, and spots where you bet the turn after someone bet the flop.
-- **Plays 5 and 6 skip** boards with four to a flush or straight, and boards that show trips or two pair on their own.
+## Where each play is proven
+
+Lines are flop, then turn, from your side (see [METHOD.md](METHOD.md#names-used-in-slices)). A line that is not listed is skipped because the result is uncertain or too few people really made the bet, not because it is proven to lose.
+
+| # | Lines | Also skipped |
+|---|---|---|
+| 1 | xx-xx, hero-xx, villain-xx, xx-hero, hero-hero, villain-hero | limped pots, regulars who call more rivers than average, boards that show trips or two pair on their own |
+| 2 | xx-xx, hero-xx, villain-xx | limped pots, boards that show trips or two pair on their own |
+| 3 | xx-xx, hero-xx, villain-xx, xx-hero, xx-villain, villain-villain | boards that show trips or two pair on their own |
+| 4 | xx-xx, hero-xx, villain-xx, xx-hero | boards that show trips or two pair on their own |
+| 5 | xx-xx, villain-xx, xx-villain, villain-villain, hero-villain, hero-hero | boards with four to a flush or straight, boards that show trips or two pair on their own |
+| 6 | hero-xx, xx-villain, villain-villain | the same as 5 |
+
+Leading into a player who just bet the turn is in no play. It almost never happens, so nothing can be proven: 93 bets of 41-80% and 66 smaller ones against non-regulars in 2.9 million hands.
+
+## Bigger or smaller
+
+A bigger bet is only used when it wins clearly more than a smaller one in the same spots: at least 5 bb back per 100 bb of extra chips bet, at the low end of the range.
+
+| # | Up to 40% | 41-80% | 81-120% | 121-250% | n |
+|---|---|---|---|---|---|
+| 1 | +130 (+77 to +184) | +197 (+157 to +237) | +228 (+145 to +311) | **+424 (+323 to +525)** | 15,170 |
+| 2 | **+172 (+142 to +201)** | +169 (+140 to +198) | +229 (+157 to +301) | +265 (+190 to +340) | 13,261 |
+| 3 | +119 (+82 to +155) | **+188 (+155 to +221)** | +187 (+119 to +256) | +235 (+147 to +323) | 5,756 |
+| 4 | **+100 (+81 to +119)** | +115 (+97 to +132) | +63 (+28 to +99) | +44 (-5 to +94) | 7,817 |
+
+Play 2 used to be an overbet. It wins 95 bb/100 more than the small bet (+17 to +173), for 13.3 bb more risk each time. Its price is also the least certain: regulars held fewer strong hands than expected where players really overbet first to act. For small bets that check comes out right (97% ± 8).
 
 ## What real bets and calls did
 
 | # | Result | Needed |
 |---|---|---|
 | 1 | Folded 80% ± 2, n 1,610 | 60% |
-| 2 | Folded 79% ± 2, n 2,474 | 60% |
-| 3 | Folded 62% ± 1, n 14,044 | 39% |
-| 4 | Folded 56% ± 1, n 18,410 | 39% |
-| 5 | Won 48%, n 1,394 | 27% |
-| 6 | Won 49%, n 2,002 | 27% |
+| 2 | Folded 52% ± 1, n 6,102 | 23% |
+| 3 | Folded 62% ± 1, n 13,750 | 39% |
+| 4 | Folded 39% ± 1, n 9,772 | 22% |
+| 5 | Won 49% ± 3, n 985 | 27% |
+| 6 | Won 50% ± 3, n 1,342 | 27% |
 
 ## By stake
 
 | # | NL5 | NL10 | NL25 | NL50 | NL100 |
 |---|---|---|---|---|---|
 | 1 | +496 (+333 to +659) | +339 (-449 to +1127) | +507 (+288 to +727) | +501 (+341 to +661) | +330 (+180 to +481) |
-| 2 | +222 (-254 to +698) | +215 (+2 to +429) | +388 (+115 to +661) | +134 (-49 to +316) | +366 (+264 to +468) |
-| 3 | +186 (+138 to +234) | +177 (+123 to +231) | +104 (+50 to +159) | +154 (+93 to +215) | +123 (+83 to +164) |
-| 4 | +147 (+104 to +191) | +114 (+61 to +166) | +49 (+3 to +95) | +129 (+91 to +166) | +108 (+74 to +141) |
-| 5 | +309 (-35 to +652) | +357 (+57 to +657) | +859 (+378 to +1341) | +856 (+485 to +1227) | +622 (+345 to +900) |
-| 6 | +436 (+110 to +762) | +593 (+121 to +1065) | +515 (+184 to +846) | +573 (+261 to +885) | +403 (+141 to +666) |
+| 2 | +213 (+133 to +293) | +146 (+84 to +208) | +147 (+73 to +221) | +143 (+84 to +201) | +183 (+138 to +227) |
+| 3 | +189 (+142 to +237) | +181 (+128 to +235) | +110 (+56 to +164) | +153 (+92 to +214) | +119 (+78 to +159) |
+| 4 | +232 (+179 to +285) | +114 (+80 to +148) | +114 (+58 to +170) | +96 (+30 to +162) | +61 (+35 to +87) |
+| 5 | +374 (+82 to +666) | +458 (+104 to +812) | +954 (+380 to +1527) | +937 (+433 to +1441) | +611 (+269 to +953) |
+| 6 | +541 (+208 to +874) | +526 (-63 to +1115) | +456 (+112 to +801) | +531 (+210 to +852) | +390 (+109 to +670) |
 
 ## What loses
 
 | Play | Result | n |
 |---|---|---|
 | Play 1's bet against an unknown player | -96 (-175 to -17) | 23,856 |
-| Play 2's bet against an unknown player | -124 (-205 to -44) | 21,317 |
+| The same bet, first | -124 (-205 to -44) | 21,317 |
 | Bet 41-80% with no pair and the best card against an unknown player, last | -42 (-80 to -3) | 8,445 |
 | Call second pair against a regular's 41-80% bet, after you check | -280 (-408 to -152) | 822 |
 | The same, when the regular bets first | -287 (-443 to -131) | 1,033 |
@@ -61,4 +85,4 @@ Folding second pair or worse to a regular's overbet looks good at +834 (+324 to 
 
 ## What is next
 
-The river hands in the holdout database were opened by the first seven claims. After the review these plays need about 1 million new hands for a fair test.
+The river hands in the holdout database were opened by the first seven claims. After the review these plays need about 1.3 million new hands for a fair test, and the four bluffs 0.3 to 0.6 million.

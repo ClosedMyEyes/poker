@@ -12,7 +12,7 @@
   propose ID PLAY --claim TEXT [--where size=large,overbet stake_tier=NL5-25]
   confirm ID [ID ...] [--force]  test committed hypotheses on unopened holdout hands
   playbook                       rebuild docs/PLAYBOOK.md
-  audit money|fake|worthless|rehearse
+  audit money|fake|worthless|rehearse [--size small|medium|large|overbet]
                                  try to catch the method flattering its results (discovery)
   exam                           once, at the end: the whole playbook on the reserved hands
 
@@ -59,7 +59,9 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c in ("databases", "check", "describe", "plays", "playbook", "exam"):
         sub.add_parser(c)
-    sub.add_parser("audit").add_argument("what", choices=("money", "fake", "worthless", "rehearse"))
+    s = sub.add_parser("audit")
+    s.add_argument("what", choices=("money", "fake", "worthless", "rehearse"))
+    s.add_argument("--size", default="medium", choices=("small", "medium", "large", "overbet"), help="bet size, for fake")
     for c in ("extract", "rebuild"):
         sub.add_parser(c).add_argument("--holdout", action="store_true")
     s = sub.add_parser("scan")
@@ -131,7 +133,7 @@ def main():
                                db.load("discovery", "players"), a.seat).relative_to(ROOT), "- commit it to freeze the claim.")
     elif a.cmd == "audit":
         from .audit import run
-        run(a.what, db.load("discovery", "river"), db.raw("discovery", "river") if a.what == "money" else None, db.load("discovery", "players"))
+        run(a.what, db.load("discovery", "river"), db.raw("discovery", "river") if a.what == "money" else None, db.load("discovery", "players"), a.size)
     elif a.cmd == "exam":
         from .registry import exam
         print(json.dumps(exam(), indent=1))

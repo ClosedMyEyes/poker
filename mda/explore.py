@@ -23,7 +23,7 @@ def get_play(name):
 
 
 def evaluate(rows, players, flt, who="reg"):
-    """Gain of one slice of scored rows, per 100 hands dealt to the kind of player in hero's seat."""
+    """Gain of one slice of scored rows, per 100 times the spot comes up for the kind of player in hero's seat."""
     rows = seat(select(rows, flt), who)
     if rows.empty or not rows["is_occ"].any():
         return None
@@ -75,12 +75,12 @@ def scan(play, rows, players, who="reg", depth=2, min_n=300):
     t["q"], t["slices_tested"] = bh(t["p"]), len(t)
     stab = [stability(sub, np.sign(b)) if q < 0.05 else {} for sub, b, q in zip(kept, t["bb100"], t["q"])]
     t["stable"] = [f"{sum(s.values())}/{len(s)}" if s else "" for s in stab]
-    return t.sort_values("bb100", ascending=False).reset_index(drop=True)
+    return t.sort_values("lo", ascending=False).reset_index(drop=True)                # by what can be counted on
 
 
 def compare(rows, players, by, flt, who="reg"):
     """One row per value of `by`, and a test of whether the gain really differs between them.
-    For stakes and hero pools each row is per 100 hands dealt to that group. For anything else rows share one denominator."""
+    How often the spot comes up is per 100 hands dealt to that stake or hero pool. For anything else rows share one denominator."""
     rows, res = select(rows, flt), []
     for v in sorted(rows[by].dropna().unique()):
         w = v if by == "hero_pool" else who

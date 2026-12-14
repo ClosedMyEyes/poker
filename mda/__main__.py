@@ -10,11 +10,14 @@
   compare PLAY --by line [--where pot_type=SRP]
                                  one row per value, and whether the difference is real
   propose ID PLAY --claim TEXT [--where size=large,overbet stake_tier=NL5-25]
-  confirm ID [--force]           test a committed hypothesis on unopened holdout hands
+  confirm ID [ID ...] [--force]  test committed hypotheses on unopened holdout hands
   playbook                       rebuild docs/PLAYBOOK.md
   audit money|fake|worthless|rehearse
                                  try to catch the method flattering its results (discovery)
   exam                           once, at the end: the whole playbook on the reserved hands
+
+bb/100 is per 100 times the exact spot comes up. per_100 is how often that is in 100 hands dealt, dealt100 the gain
+per 100 hands dealt.
 
 Gains are measured against a typical regular. Use --seat all for the whole pool, or --seat fish and so on.
 """
@@ -75,7 +78,7 @@ def main():
     for x in (sub.choices[k] for k in ("scan", "compare", "propose")):
         x.add_argument("--seat", choices=("all", *POOLS), default="reg", help="whose current play the gain is measured against")
     c = sub.add_parser("confirm")
-    c.add_argument("id")
+    c.add_argument("id", nargs="+")
     c.add_argument("--force", action="store_true", help="test even when there are too few hands (uses up a look)")
     a = ap.parse_args()
     pd.set_option("display.width", 250, "display.max_columns", 30, "display.max_colwidth", 70)
@@ -112,13 +115,13 @@ def main():
         out = ROOT / "results" / f"scan_{a.play}_{a.seat}.csv"
         out.parent.mkdir(exist_ok=True)
         t.drop(columns="filter").round(5).to_csv(out, index=False)
-        cols = ["slice", "n", "players", "eff_players", "per_100", "gain_per_occ_bb", "bb100", "lo", "hi", "margin_pts", "q", "stable"]
+        cols = ["slice", "n", "players", "eff_players", "bb100", "lo", "hi", "margin_pts", "q", "stable", "per_100", "dealt100"]
         print(t[[c for c in cols if c in t]].round(3).head(40).to_string())
         print(f"\n{len(t)} slices tested, {int((t['q'] < 0.05).sum())} with q < 0.05. Full table: {out.relative_to(ROOT)}")
     elif a.cmd == "compare":
         mod, play = get_play(a.play)
         t, p = compare(play.score(db.load("discovery", mod.NAME)), db.load("discovery", "players"), a.by, where(a), a.seat)
-        cols = [a.by, "n", "players", "eff_players", "per_100", "gain_per_occ_bb", "bb100", "lo", "hi", "margin_pts"]
+        cols = [a.by, "n", "players", "eff_players", "bb100", "lo", "hi", "margin_pts", "per_100", "dealt100"]
         print(t[[c for c in cols if c in t]].round(3).to_string(index=False))
         print(f"Chance of differences this large in gain per spot if there were none: p = {p:.2g}")
     elif a.cmd == "propose":
@@ -133,8 +136,9 @@ def main():
         from .registry import exam
         print(json.dumps(exam(), indent=1))
     elif a.cmd == "confirm":
-        from .registry import confirm
-        print(json.dumps(confirm(a.id, a.force), indent=1))
+        from .registry import confirm, read
+        for i in sorted(a.id, key=lambda i: read(i)[0]["play"]):                  # claims about the same bet share its price
+            print(json.dumps(confirm(i, a.force), indent=1), flush=True)
     elif a.cmd == "playbook":
         from .playbook import build
         print("Wrote", build().relative_to(ROOT))

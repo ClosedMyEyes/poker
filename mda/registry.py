@@ -28,7 +28,7 @@ from .stats import bh, look_alpha, one_sided, power, summarise
 HYP = ROOT / "hypotheses"
 LOG = ROOT / "results" / "holdout_log.jsonl"
 EXAM = ROOT / "results" / "exam.json"
-METHOD = 2          # goes up when the way gains are measured changes. Older claims must be registered again.
+METHOD = 3          # goes up when the way gains are measured changes. Older claims must be registered again.
 SHRINK = 0.7        # a discovery effect picked by searching is usually too big; plan on 70% of it
 MIN_POWER = 0.8
 FDR = 0.10
@@ -53,7 +53,7 @@ def by_tier(rows, players, flt, who):
     for t in sorted(select(rows, flt)["stake_tier"].unique(), key=lambda t: int(t[2:].split("-")[0].rstrip("+"))):
         r = evaluate(rows, players, {**flt, "stake_tier": [t]}, who)
         if r:
-            out[t] = {"n": r["n"], **{k: round(float(r[k]), 4) for k in ("bb100", "lo", "hi")}}
+            out[t] = {"n": r["n"], **{k: round(float(r[k]), 4) for k in ("bb100", "lo", "hi", "per_100")}}
     return out
 
 
@@ -75,7 +75,7 @@ def propose(hid, name, flt, claim, h, players, who="reg"):
              f"direction = {q('positive' if r['bb100'] > 0 else 'negative')}", "", "[filter]"]
     lines += [f"{k} = {json.dumps(v)}" for k, v in flt.items()]
     lines += ["", "[discovery]", f"n = {r['n']}", f"players = {r['players']}"]
-    lines += [f"{k} = {r[k]:.5f}" for k in ("per_100", "gain_per_occ_bb", "bb100", "lo", "hi", "se100", "eff_players", "margin_pts") if k in r]
+    lines += [f"{k} = {r[k]:.5f}" for k in ("bb100", "lo", "hi", "se100", "gain_per_occ_bb", "per_100", "dealt100", "eff_players", "margin_pts") if k in r]
     lines += [f"p = {r['p']:.3g}", f"whole_pool_bb100 = {everyone['bb100']:.5f}",
               f"rake_included = {str(bool(h['rake_bb'].notna().any())).lower()}",
               f"same_sign_cuts = {q(f'{sum(st.values())}/{len(st)}')}"]
@@ -144,24 +144,33 @@ def exam_date():
     return d
 
 
+_last = {}
+
+
+def _unopened(area, since):
+    """The holdout hands a claim may be tested on, and the players. Claims with the same hands share them, so nothing is priced twice."""
+    known, seen = db.load("discovery", area)["hand_no"], opened(area)
+    if len(seen) < max([e.get("opened", 1) for e in log_entries() if e.get("area", "river") == area], default=0):
+        raise SystemExit(f"The log shows earlier looks that opened_{area}.parquet does not know about. Restore that file first.")
+    with db.open_holdout():
+        h, players = db.load("holdout", area), db.load("holdout", "players")
+    ok = usable(h, set(known.dropna()), seen, since, exam_date())
+    which = area, hashlib.sha256(ok.to_numpy().tobytes()).hexdigest()
+    if _last.get("which") != which:
+        _last.update(which=which, hands=keep(h, players, ok))
+    return _last["hands"]
+
+
 def confirm(hid, force=False):
     hyp, digest = read(hid)
     if hyp.get("method", 1) != METHOD:
         raise SystemExit(f"{hid} was registered under an older way of measuring gains. Register it again under a new id.")
     commit, since = frozen_commit(hid)
     mod, play = get_play(hyp["play"])
-    log = log_entries()
-    past = [e for e in log if e["id"] == hid]
+    past = [e for e in log_entries() if e["id"] == hid]
     look = 1 + len(past)
     alpha = look_alpha(look)
-    since = max([since] + [pd.Timestamp(e["when"]) for e in past])
-    seen = opened(mod.NAME)
-    if len(seen) < max([e.get("opened", 1) for e in log if e.get("area", "river") == mod.NAME], default=0):
-        raise SystemExit(f"The log shows earlier looks that opened_{mod.NAME}.parquet does not know about. Restore that file first.")
-    known = db.load("discovery", mod.NAME)["hand_no"]
-    with db.open_holdout():
-        h, players = db.load("holdout", mod.NAME), db.load("holdout", "players")
-    h, players = keep(h, players, usable(h, set(known.dropna()), seen, since, exam_date()))
+    h, players = _unopened(mod.NAME, max([since] + [pd.Timestamp(e["when"]) for e in past]))
     d, flt, who = hyp["discovery"], hyp["filter"], hyp["who"]
     # Count first. A test that is unlikely to pass even if the claim is true only burns hands.
     rows = play.score(h)
@@ -176,7 +185,7 @@ def confirm(hid, force=False):
     entry = {"id": hid, "area": mod.NAME, "method": METHOD, "who": who, "when": now, "commit": commit, "spec": digest,
              "look": look, "alpha": alpha, "power": round(pw, 2), "opened": open_hands(mod.NAME, h["hand_no"], now),
              "hands_dealt": player_hands(players, flt, who),
-             **{k: round(float(r[k]), 5) for k in ("per_100", "gain_per_occ_bb", "bb100", "lo", "hi", "se100", "margin_pts") if k in r},
+             **{k: round(float(r[k]), 5) for k in ("bb100", "lo", "hi", "se100", "gain_per_occ_bb", "per_100", "dealt100", "margin_pts") if k in r},
              "n": r["n"], "players": r["players"], "p_one_sided": p, "passed": bool(p < alpha),
              "tiers": by_tier(rows, players, flt, who)}
     LOG.parent.mkdir(exist_ok=True)
@@ -194,12 +203,14 @@ def results():
             out.setdefault(e["id"], []).append(e)
     q = dict(zip(out, bh([min(1, e[-1]["p_one_sided"] * 0.05 / e[-1]["alpha"]) for e in out.values()])))
     for i, looks in out.items():
-        w = np.array([e["hands_dealt"] for e in looks], float)
+        dealt = np.array([e["hands_dealt"] for e in looks], float)
+        w = dealt * [e["per_100"] for e in looks]                                # how often the spot came up in each look
         bb = (w * [e["bb100"] for e in looks]).sum() / w.sum()
         se = math.sqrt(((w * [e["se100"] for e in looks]) ** 2).sum()) / w.sum()
         last = looks[-1]
         half = (last["hi"] - last["lo"]) / 2 / last["se100"] * se
         out[i] = {**last, "bb100": bb, "se100": se, "lo": bb - half, "hi": bb + half, "n": sum(e["n"] for e in looks),
+                  "per_100": w.sum() / dealt.sum(), "dealt100": bb * w.sum() / dealt.sum() / 100,
                   "confirmed": last["passed"] and q[i] < FDR}
     return out
 
@@ -215,20 +226,17 @@ def together(h, players, claims, who="reg"):
     for c in sorted(claims, key=lambda c: -c["gain_per_occ_bb"]):
         mod, play = get_play(c["play"])
         rows = seat(play.score(h[mod.NAME]), who)
-        mine = pd.Series(True, index=rows.index)
-        for dim, vals in c["filter"].items():
-            mine &= rows[dim].isin(vals)
-        # rows that only correct a modelled price belong to the spots they correct
-        earlier = pd.Series(False, index=rows.index)
-        for flt in regions.get(play.dims, []):
-            hit = pd.Series(True, index=rows.index)
-            for dim, vals in flt.items():
-                hit &= rows[dim].isin(vals)
-            earlier |= hit
-        rows = rows[mine & np.where(rows["is_occ"], ~rows["id_hand"].isin(used), ~earlier)]
+        covers = lambda flt: np.logical_and.reduce([np.ones(len(rows), bool), *(rows[dim].isin(vals) for dim, vals in flt.items())])
+        mine, about = covers(c["filter"]), [(mod.NAME, x) for x in play.hands or (c["play"],)]
+        # Modelled plays also have rows that only correct the price of a spot. The whole spot belongs to the first claim.
+        for flt in [flt for x in about for flt in regions.get(x, [])]:
+            mine &= ~covers(flt)
+        rows = rows[mine & ~(rows["is_occ"] & rows["id_hand"].isin(used)).to_numpy()]
         used |= set(rows.loc[rows["is_occ"], "id_hand"])
-        regions.setdefault(play.dims, []).append(c["filter"])
-        parts.append(rows[["villain", "hero", "value", "is_occ"]])
+        for x in about:
+            regions.setdefault(x, []).append(c["filter"])
+        parts.append(rows[["villain", "hero", "value", "is_occ"]].assign(
+            times=rows["times"] if "times" in rows else rows["is_occ"].astype(float), noise=rows["noise"] if "noise" in rows else 0.0))
     return summarise(pd.concat(parts, ignore_index=True), player_hands(players, {}, who))
 
 
@@ -251,6 +259,6 @@ def exam():
             h[name], dealt = keep(x, players, ok)
     r = together(h, dealt, claims)
     out = {"when": datetime.now(timezone.utc).isoformat(timespec="seconds"), "from": str(start), "claims": [c["id"] for c in claims],
-           "n": r["n"], **{k: round(float(r[k]), 4) for k in ("bb100", "lo", "hi", "se100")}}
+           "n": r["n"], **{k: round(float(r[k]), 4) for k in ("bb100", "lo", "hi", "per_100", "dealt100", "dealt_lo", "dealt_hi")}}
     EXAM.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
     return out

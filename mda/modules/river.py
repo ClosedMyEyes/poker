@@ -10,11 +10,14 @@ Cards are only seen at showdown, so each play uses rows where that is not a bias
 Bet sizes are EFFECTIVE sizes: min(bet, stack behind) / pot. Shoving 300% pot into a player with
 half a pot left is a half-pot bet.
 """
+import weakref
+
 import numpy as np
 import pandas as pd
 
-from ..cards import BOARD, TIER, board_numbers, classify, decode, river_texture
-from ..matching import price
+from ..answers import CARDS, Answers, common, stands_for
+from ..cards import BOARD, TIER, board_group, board_numbers, classify, decode, river_texture
+from ..deal import KIND_OF, MIX, OWN, ROOM, strength
 from ..play import Play
 from ..players import pools, stake_name, stake_tier
 
@@ -46,15 +49,25 @@ LEFT JOIN lookup_actions lar ON lar.id_action = chps.id_action_r
 WHERE chs.cnt_players_r = 2 AND chps.flg_r_saw AND cl.flg_nlpl AND cl.id_gametype = 1
 """
 
-SIZE_BINS = [0, 40, 80, 120, np.inf]
-SIZES = ["small", "medium", "large", "overbet"]
+SIZE_BINS = [0, 40, 80, 120, 250, np.inf]
+SIZES = ["small", "medium", "large", "overbet", "huge"]
 ONE_PAIR = ["weak_pair", "top_pair_overpair"]
 POSITION = {0: "BTN", 1: "CO", 2: "MP", 3: "EP", 8: "BB", 9: "SB"}
+# The site takes 1bb for its jackpot from every pot of 30bb or more. The winner never sees it, and PT4 does
+# not count it as rake. `python -m mda audit money` shows it: with the fee every stake adds up, without it none do.
+JACKPOT_FROM, JACKPOT_FEE = 30, 1.0
+RAKE = 0.05                                                # of the final pot, for bets nobody made. Real pots use the rake PT4 saw.
+EARLY = ["flop_bet", "turn_bet", "flop_players", "turn_players"]
 
 
 def sql(have):
     t = {"cash_hand_summary": "chs", "cash_hand_player_statistics": "chps"}
     return SQL.format(**{a: (f"{t[tb]}.{c}" if c in have[tb] else "NULL") for a, (tb, c) in OPTIONAL.items()})
+
+
+def jackpot(final):
+    """In bb, from the final pot in bb."""
+    return JACKPOT_FEE * (final >= JACKPOT_FROM - 1e-6)
 
 
 def _street(a, b):
@@ -80,7 +93,8 @@ def build(raw, players):
     d.loc[known, "cls"] = [classify(decode(r[0]), decode(r[1]), [decode(x) for x in r[2:]])
                            for r in d.loc[known, hole + board].itertuples(index=False)]
 
-    both = ["id_hand", "id_player", "position", "f_action", "t_action", "r_action", "r_eff_stack", "cls", "won"]
+    d.loc[~known, hole] = 0                          # cards count only when they were shown to everyone
+    both = ["id_hand", "id_player", "position", "f_action", "t_action", "r_action", "r_eff_stack", "cls", "won", "f_bet_pct", "t_bet_pct", *hole]
     h = d.merge(d[both], on="id_hand", suffixes=("", "_opp"))
     h = h[h["id_player"] != h["id_player_opp"]]
     h = h[h["r_bet"] | (h["ip"] & h["r_open_opp"] & (h["r_action"] == "X"))].drop_duplicates("id_hand")
@@ -90,6 +104,8 @@ def build(raw, players):
     eff = h["r_bet_amt"].clip(upper=stack)
     last = h["pf_aggressors"].str[-1:]
     n_aggr = h["pf_aggressors"].str.len()
+    response = h["r_action_opp"].str.lstrip("X").str[:1]
+    final = pot + 2 * eff * (h["r_bet"] & (response == "C"))
     out = pd.DataFrame({
         "id_hand": h["id_hand"], "hand_no": h["hand_no"], "date": h["date_played"],
         "actor": h["id_player"], "opp": h["id_player_opp"],
@@ -101,8 +117,8 @@ def build(raw, players):
         "flop": _street(h["f_action"], h["f_action_opp"]), "turn": _street(h["t_action"], h["t_action_opp"]),
         "actor_pos": h["position"].map(POSITION).fillna("other"),
         "opp_pos": h["position_opp"].map(POSITION).fillna("other"),
-        "bet": h["r_bet"], "action": h["r_action"], "response": h["r_action_opp"].str.lstrip("X").str[:1],
-        "pot_bb": pot / bb, "bet_bb": eff / bb, "rake_bb": h["rake"].astype(float) / bb,
+        "bet": h["r_bet"], "action": h["r_action"], "response": response,
+        "pot_bb": pot / bb, "bet_bb": eff / bb, "rake_bb": h["rake"].astype(float) / bb + jackpot(final / bb),
         "actor_class": h["cls"], "opp_class": h["cls_opp"],
         "actor_won": h["won"], "opp_won": h["won_opp"],
         "size": pd.cut(100 * eff / pot, SIZE_BINS, labels=SIZES).astype(object).where(h["r_bet"]),
@@ -112,11 +128,34 @@ def build(raw, players):
     })
     out["texture"] = [river_texture([decode(x) for x in r]) for r in h[board].itertuples(index=False)]
     out[BOARD] = board_numbers(h[board]).to_numpy()
+    for street, c in (("flop", "f"), ("turn", "t")):
+        out[f"{street}_bet"] = h[[f"{c}_bet_pct", f"{c}_bet_pct_opp"]].max(axis=1).astype("float32")          # % of the pot
+        out[f"{street}_players"] = h[f"cnt_players_{c}"].astype("float32")
+    for who, end in (("actor", ""), ("opp", "_opp")):
+        for k, c in enumerate(hole, 1):
+            out[f"{who}_{k}"] = h[f"{c}{end}"].astype("int8")                      # 0 when not shown
+    out[board] = h[board].astype("int8")
+    made = strength(h[board], **{who: out[[f"{who}_1", f"{who}_2"]] for who in ("actor", "opp")})
+    out = pd.concat([out, made.set_index(out.index)], axis=1)
     pool = pools(players)
     for who in ("actor", "opp"):
         out[f"{who}_tier"] = out[f"{who}_class"].map(TIER)
         out[f"{who}_pool"] = out[who].map(pool).fillna("unknown")
+    out["opp_river"] = river_habit(out)
     return out.reset_index(drop=True)
+
+
+def river_habit(h, who="opp", least=10, prior=15, edge=0.03):
+    """Does this player fold rivers more than others do? Compared with everyone's answers to the same bet size in the same
+    position. Taken from the other half of the hands only, so a hand never describes itself."""
+    half = h["id_hand"] % 2
+    faced = h[h["bet"] & h["response"].isin(["F", "C", "R"])]
+    stays = (faced["response"] != "F").astype(float)
+    more = stays - stays.groupby([faced["size"], faced["actor_ip"], faced["action"]]).transform("mean")
+    t = more.groupby([faced["opp"], half[faced.index]]).agg(["sum", "size"])
+    t = t.reindex(pd.MultiIndex.from_arrays([h[who], 1 - half])).fillna(0).set_axis(h.index)
+    more, n = t["sum"] / (t["size"] + prior), t["size"]
+    return pd.Series(np.select([n < least, more < -edge, more > edge], ["few rivers seen", "folds rivers", "calls rivers"], "average"), index=h.index, dtype=object)
 
 
 # ---------------------------------------------------------------------------
@@ -127,7 +166,7 @@ def _hero_terms(h, villain):
     hero = "opp" if villain == "actor" else "actor"
     who = {villain: "villain", hero: "hero"}
     v = h[["id_hand", "date", "stake", "stake_tier", "pot_type", "texture", "depth", "spr", "size", "bet", "response",
-           "pot_bb", "bet_bb", "rake_bb", *BOARD]].copy()
+           "pot_bb", "bet_bb", "rake_bb", *CARDS, *BOARD, *EARLY, *MIX]].copy()
     v["villain"], v["hero"] = h[villain], h[hero]
     v["villain_pool"], v["hero_pool"] = h[f"{villain}_pool"], h[f"{hero}_pool"]
     v["villain_ip"] = np.where(h["actor_ip"] == (villain == "actor"), "IP", "OOP")
@@ -136,8 +175,12 @@ def _hero_terms(h, villain):
     v["matchup"] = h[f"{hero}_pos"] + "v" + h[f"{villain}_pos"]
     for side, name in ((hero, "hero"), (villain, "villain")):
         v[f"{name}_class"], v[f"{name}_tier"], v[f"{name}_won"] = h[f"{side}_class"], h[f"{side}_tier"], h[f"{side}_won"]
-    v["rake_bb"] = v["rake_bb"].fillna(0)
-    return v
+        own = ["1", "2", *OWN]
+        v[[f"{name}_{c}" for c in own]] = h[[f"{side}_{c}" for c in own]]
+    if villain == "opp":
+        v["villain_river"] = h["opp_river"]
+    v["board"], v["high"] = board_group(v)
+    return v.assign(rake_bb=v["rake_bb"].fillna(0), log_pot=np.log(v["pot_bb"].astype(float)))
 
 
 def facing_bet(h):
@@ -154,14 +197,9 @@ def checked_to_ip(h):
 # Plays
 # ---------------------------------------------------------------------------
 
-FACING_DIMS = ("stake_tier", "villain_pool", "villain_ip", "pot_type", "pfr", "line", "matchup", "texture", "depth", "size")
-CHECKED_DIMS = ("stake_tier", "villain_pool", "pot_type", "pfr", "line", "matchup", "texture", "depth", "pot_size")
+FACING_DIMS = ("stake_tier", "villain_pool", "villain_ip", "pot_type", "pfr", "line", "matchup", "texture", "board", "high", "depth", "size")
+CHECKED_DIMS = ("stake_tier", "villain_pool", "villain_river", "pot_type", "pfr", "line", "matchup", "texture", "board", "high", "depth", "pot_size")
 POT_BINS, POT_SIZES = [0, 6, 12, 25, np.inf], ["pot<6bb", "pot6-12bb", "pot12-25bb", "pot>25bb"]
-
-# Villains call a little more often when hero has air, because hero's value hands hold some of the cards
-# they would call with. `python -m mda.modules.river_checks` deals it out: 0.7 to 1.2 points. Charge 1.5.
-OWN_CARDS = 0.015
-
 
 def fold_instead_of_call(h, tiers):
     """Gain = what the call actually lost. Observed, because both hands are shown."""
@@ -172,49 +210,164 @@ def fold_instead_of_call(h, tiers):
     return s.assign(value=-call, is_occ=True)
 
 
-def bluff_instead_of_check_back(h, size):
-    """Villain checked, hero checked back with no pair. Gain = EV of betting `size` minus what the check won.
+SPOT = ["stake", "villain_pool", "villain_river", "hero_pool", "pot_type", "pfr", "line", "matchup", "texture", "log_pot", "spr", *BOARD, *MIX, *EARLY]
+_priced = {}
 
-    Modelled: the result of a bet comes from matching spots where hero's side did bet (see matching.py),
-    with the fold rate lowered for hero's own cards. A bluff that is not folded to loses the whole bet.
-    """
-    v = checked_to_ip(h)
+
+def _recall(key, h):
+    """What was worked out for these same hands before, if it is still kept."""
+    if key in _priced and _priced[key][0]() is h:
+        _priced[key] = _priced.pop(key)                                          # last used, last to go
+        return _priced[key][1]
+
+
+def _keep(key, h, what, most=3):
+    _priced.pop(key, None)
+    while len(_priced) >= most:                                                  # they are big
+        _priced.pop(next(iter(_priced)))
+    _priced[key] = weakref.ref(h), what
+    return what
+
+
+def _kept(v):
+    """What checking the river won hero in bb, and with which hand, as far as it was shown: after a check behind, or when
+    hero called a bet. Check-folds win nothing."""
+    net = v["pot_bb"] - v["rake_bb"]
+    won = np.where(v["hero_won"] & v["villain_won"], net / 2, np.where(v["hero_won"], net + v["bet_bb"].fillna(0), -v["bet_bb"].fillna(0)))
+    return v.assign(kept=won, kept_hand=v["hero_class"].map(KIND_OF))
+
+
+def _act_first(h):
+    """Hero is out of position and bet the river, or checked it. After a check villain's hand is shown when villain checks
+    back, or bets and gets called. Each called bet stands for the bets that stayed hidden."""
+    ip = checked_to_ip(h)
+    many = stands_for(ip.assign(frac=np.where(ip["bet"], ip["bet_bb"] / ip["pot_bb"], 0)), [*SPOT, "frac"])
+    bets = _hero_terms(h[~h["actor_ip"] & h["bet"] & h["action"].str.startswith("B")], "opp").assign(stands_for=1.0)
+    after = h["actor_ip"]
+    checks = _hero_terms(h[after], "actor").assign(stands_for=many, villain_river=river_habit(h, "actor")[after].to_numpy())
+    called = checks["bet"] & (checks["response"] == "C")
+    checks = _kept(checks[checks["villain_class"].notna() & (~checks["bet"] | called)])
+    called = checks["bet"]                                                       # with these hands hero called, so they are not what hero checks in general
+    checks.loc[called, ["hero_class", *(f"hero_{c}" for c in OWN)]] = np.nan
+    checks.loc[called, ["hero_1", "hero_2"]] = 0
+    checks.loc[called, "rake_bb"] = RAKE * checks["pot_bb"] + jackpot(checks["pot_bb"])
+    return pd.concat([bets, checks.assign(bet=False, response="", size=None)], ignore_index=True)
+
+
+def answers(h, size, seat="ip"):
+    """How villains answer a river bet of this size.
+
+    seat  where the bettor sits: "ip" was checked to, "oop" acts first"""
+    out = _recall((size, seat), h)
+    if out is not None:
+        return out
+    if seat == "ip":
+        v = _kept(checked_to_ip(h).assign(bet_bb=lambda x: x["bet_bb"].where(x["bet"], 0)))
+        shown = v["villain_class"].notna() & v["hero_class"].notna()
+    else:
+        v = _recall("first", h)
+        if v is None:
+            v = _keep("first", h, _act_first(h))
+        shown = v["villain_class"].notna()
     least = SIZE_BINS[SIZES.index(size)] / 100
-    v = v[(v["bet"] & (v["size"] == size)) | (~v["bet"] & (v["hero_tier"] == "air") & (v["spr"] > least))]
-    v = v.reset_index(drop=True)
-    pot, bet = v["pot_bb"], v["bet"].to_numpy()
-    v["log_pot"] = np.log(pot)
+    v = v[(v["bet"] & (v["size"] == size)) | (~v["bet"] & shown & (v["spr"] > least))].reset_index(drop=True)
+    if v["bet"].any() and not v["bet"].all():
+        v = v[common(v, SPOT)].reset_index(drop=True)
+    pot, bet = v["pot_bb"].to_numpy(float), v["bet"].to_numpy(bool)
+    frac = np.where(bet, v["bet_bb"] / pot, 0.0)
+    v["frac"] = np.where(bet, frac, np.minimum(frac[bet].mean() if bet.any() else 0.0, v["spr"]))
+    chips, called, folded = v["frac"] * pot, bet & (v["response"] == "C"), bet & (v["response"] == "F")
+    final = pot + 2 * chips
+    v["if_fold"] = pot - np.where(~bet | folded, v["rake_bb"], RAKE * pot + jackpot(pot))
+    net = pot - np.where(called, v["rake_bb"], RAKE * final + jackpot(final))
+    v["if_win"], v["if_tie"], v["if_lose"] = net + chips, net / 2, -chips
     v["pot_size"] = pd.cut(pot, POT_BINS, labels=POT_SIZES).astype(object)
-    if not bet.any():
-        return v.assign(value=0.0, is_occ=False, per_point=0.0).iloc[:0]
-    net = pot - v["rake_bb"]
-    won = np.where(v["response"] == "F", net / pot, -v["bet_bb"] / pot)
-    kept = np.where(v["hero_won"] & v["villain_won"], net / 2, np.where(v["hero_won"], net, 0))
-    match_on = ["stake", "villain_pool", "hero_pool", "pot_type", "pfr", "line", "matchup", "texture", "log_pot", "spr", *BOARD]
-    frac = (v["bet_bb"] / pot)[bet].mean()
-    v["per_point"] = np.where(bet, 0.0, 0.01 * (1 + frac) * pot)       # cost of villain folding one point less
-    v["value"] = price(v, match_on, bet, won, pot, kept) - 100 * OWN_CARDS * v["per_point"]
-    v["is_occ"] = ~bet
-    return v[v["value"].notna()].reset_index(drop=True)
+    v["hero_hand"] = v["hero_class"].map(KIND_OF)
+    return _keep((size, seat), h, Answers(v, SPOT, ("villain_pool", "hero_pool"))) if bet.any() and not bet.all() else None
+
+
+def bet_instead_of_check(h, size, hand, seat="ip"):
+    """Hero checked the river, in position after villain checked or first to act. Gain = what betting `size` would have won
+    minus what the check won.
+
+    In position both hands are shown, so the only guess is whether villain's real hand calls (see answers.py). Out of position
+    hero's hand is shown when villain checks back. What check-raises win is not counted there. Up to top pair about 1 hand in 100
+    does that or fewer, but two pair or better does it too often to be priced.
+    """
+    a = answers(h, size, seat)
+    if a is None:
+        return checked_to_ip(h).assign(value=0.0, times=0.0, is_occ=False, per_point=0.0, pot_size=None).iloc[:0]
+    v, kinds = a.v, TOGETHER.get(hand, (hand,))
+    score = np.where(v["hero_won"] & v["villain_won"], 0.5, v["hero_won"].astype(float))
+    value = times = 0
+    for kind in kinds:
+        left = v[[f"villain_{c}" for c in ROOM if KIND_OF[c[5:]] == kind]].sum(axis=1, min_count=1)
+        kept = np.where(a.check & (v["kept_hand"] == kind), v["kept"], 0)
+        more = a.price(a.check & (v["hero_hand"] == kind).to_numpy(), score, kept, np.column_stack([left, v[f"villain_edge_{kind}"]]))
+        value, times = value + more[0], times + more[1]
+    v = v.assign(value=value, times=times, is_occ=a.check & v["hero_hand"].isin(kinds).to_numpy())
+    if hand in ("air", "high_card", "weak"):
+        v["per_point"] = times * 0.01 * (1 + v["frac"]) * v["pot_bb"]             # cost of villain folding one point less
+    return v
+
+
+def _other_side(v):
+    """The same rows with hero and villain changing names."""
+    swap = lambda text: text.str.replace("villain", "#").str.replace("hero", "villain").str.replace("#", "hero")
+    v = v.rename(columns={c: swap(pd.Series([c]))[0] for c in v if c.startswith(("villain", "hero"))})
+    return v.assign(line=swap(v["line"]), pfr=swap(v["pfr"]), matchup=v["matchup"].str.replace(r"^(.+)v(.+)$", r"\2v\1", regex=True),
+                    villain_ip=v["hero_ip"].map({"IP": "OOP", "OOP": "IP"}))
+
+
+def call_instead_of_fold(h, size, hand, seat="oop"):
+    """Villain bet `size` on the river and hero, in `seat`, folded. Gain = what calling would have won.
+
+    Folded hands are never shown. Their number and strength come from the same spots when villain did not bet, and what
+    a call wins comes from the calls that were made (see Answers.defend). `n` counts those calls.
+    """
+    a = answers(h, size, "ip" if seat == "oop" else "oop")
+    if a is None:
+        return _hero_terms(h[h["actor_ip"]], "actor").assign(value=0.0, times=0.0, is_occ=False, pot_size=None).iloc[:0]
+    v = _other_side(a.v)
+    mine = (v["hero_class"].map(KIND_OF) == hand).to_numpy()
+    score = np.where(v["hero_won"] & v["villain_won"], 0.5, v["hero_won"].astype(float))
+    left = v[[f"villain_{c}" for c in ROOM if KIND_OF[c[5:]] == hand]].sum(axis=1, min_count=1)
+    value, times, noise = a.defend(mine, score, np.column_stack([left, v[f"villain_edge_{hand}"]]))
+    return v.assign(value=value, times=times, noise=noise, is_occ=a.called & mine)
 
 
 def _fold(text, tiers):
     return Play(text, lambda h: fold_instead_of_call(h, tiers), FACING_DIMS, "observed")
 
 
-def _bluff(pct, size):
-    return Play(f"In position, checked to on the river: bluff {pct} pot with no pair instead of checking back",
-                lambda h: bluff_instead_of_check_back(h, size), CHECKED_DIMS, "modelled")
+PCT = {"small": "up to 40%", "medium": "41-80%", "large": "81-120%", "overbet": "121-250%"}          # huge bets are too rare to price
+# "ace high" means king high when the board has an ace, and so on
+WITH = {"air": "no pair, worse than ace high", "high_card": "ace high", "weak_pair": "third pair or worse", "second_pair": "second pair",
+        "top_pair": "top pair", "overpair": "an overpair", "two_pair": "two pair", "trips_plus": "trips or better"}
+TOGETHER = {"weak": ("air", "high_card", "weak_pair")}                           # one play for hands that are played the same way
+
+
+def _bet(size, hand, seat):
+    spot, check = {"ip": ("In position, checked to on the river", "checking back"), "oop": ("Out of position on the river", "checking")}[seat]
+    return Play(f"{spot}: bet {PCT[size]} pot with {WITH.get(hand, 'anything worse than second pair')} instead of {check}",
+                lambda h: bet_instead_of_check(h, size, hand, seat), CHECKED_DIMS, "modelled",
+                tuple(f"{seat} betting or checking {kind}" for kind in TOGETHER.get(hand, (hand,))))
+
+
+def _call(size, hand, seat):
+    spot = {"oop": "Out of position, you check the river and they bet", "ip": "In position, they bet the river"}[seat]
+    return Play(f"{spot} {PCT[size]} pot: call with {WITH[hand]} instead of folding",
+                lambda h: call_instead_of_fold(h, size, hand, seat), tuple(d for d in CHECKED_DIMS if d != "villain_river"), "modelled",
+                (f"{seat} facing {size} with {hand}",))
 
 
 PLAYS = {
     "fold_one_pair": _fold("Fold one-pair hands to a river bet instead of calling", ONE_PAIR),
     "fold_weak_pair": _fold("Fold second pair or worse to a river bet instead of calling", ["weak_pair"]),
     "fold_air": _fold("Fold no-pair hands to a river bet instead of calling", ["air"]),
-    "bluff_ip_small": _bluff("up to 40%", "small"),
-    "bluff_ip_medium": _bluff("41-80%", "medium"),
-    "bluff_ip_large": _bluff("81-120%", "large"),
-    "bluff_ip_overbet": _bluff("over 120%", "overbet"),
+    **{f"call_{seat}_{size}_{hand}": _call(size, hand, seat) for seat in ("oop", "ip") for hand in WITH for size in PCT},
+    **{f"bet_{seat}_{size}_{hand}": _bet(size, hand, seat) for seat in ("ip", "oop") for hand in (*TOGETHER, *WITH) for size in PCT
+       if seat == "ip" or hand not in ("two_pair", "trips_plus")},
 }
 
 

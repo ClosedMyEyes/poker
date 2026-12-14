@@ -1,58 +1,62 @@
 # River findings
 
-**Status: nothing here is confirmed yet.** The first version of this page used a method that was too generous (see [METHOD.md](METHOD.md)), and its seven claims are withdrawn until they are registered and tested again. The numbers below use the current method on an older extract of the discovery database: 665,563 heads-up rivers, NL5 to NL100, before rake. They will be replaced by a run on the full database.
+**Status: waiting for Mark's review. Nothing here is frozen or confirmed.** The seven claims of the first version are withdrawn. The method was too generous then (see [METHOD.md](METHOD.md)).
 
-That extract labels player types at NL5-25 only, so "regular" means a labelled regular at those stakes. NL50-100 players are split by how many heads-up rivers they played instead.
+Discovery database: 2,883,185 hands, NL5 to NL100, heads-up rivers. Every gain is in bb per 100 times the exact spot comes up, for a typical regular in your seat, with a 95% range. "Last" means villain checked to you, "first" means you act first.
 
-Gains are in bb per spot, with 95% ranges.
+## Plays
 
-## Bluffing when checked to in position
+| # | Play | Gain | Nothing skipped | n | Once in |
+|---|---|---|---|---|---|
+| 1 | Bet 121-250% pot with no pair or a pair below second pair, against a regular, last | +409 (+313 to +505) | +317 (+241 to +392) | 15,984 | 606 hands |
+| 2 | The same, first | +283 (+208 to +357) | +252 (+160 to +345) | 13,790 | 479 hands |
+| 3 | Bet 41-80% pot with no pair and no best card, against an unknown, fish or loose-passive player, last | +147 (+125 to +170) | +114 (+88 to +141) | 8,779 | 1,104 hands |
+| 4 | The same, first | +111 (+93 to +129) | +102 (+79 to +125) | 9,686 | 681 hands |
+| 5 | Call a 41-80% bet with second pair against an unknown player or a fish, after you check | +604 (+453 to +754) | +502 (+381 to +623) | 1,394 | 12,811 hands |
+| 6 | The same, when they bet first | +489 (+345 to +633) | +392 (+279 to +504) | 2,002 | 8,961 hands |
 
-Betting 41-80% pot with no pair instead of checking back:
+The skipped spots were picked on the same hands, so the first column is a little too high.
 
-| Hero | n | Gain per spot |
+Play 2 is the least certain. Regulars held fewer strong hands than expected where players really overbet, so those may have been easier spots. If that goes for every calling hand, it is worth about +110. The estimate from money won alone, without cards, is +0.29 pots per overbet (+0.11 to +0.48).
+
+- **Plays 1 and 2 skip** boards that show trips or two pair on their own, a villain who bet the turn, any raise on the flop or turn, limped pots, and regulars who call more rivers than average.
+- **Plays 3 and 4 skip** boards that show trips or two pair on their own, any raise on the flop or turn, and spots where you bet the turn after someone bet the flop.
+- **Plays 5 and 6 skip** boards with four to a flush or straight, and boards that show trips or two pair on their own.
+
+## What real bets and calls did
+
+| # | Result | Needed |
 |---|---|---|
-| Regular, NL5-25 | 18,290 | +0.70 (+0.42 to +0.98) |
-| 300+ rivers, NL50-100 | 14,781 | +0.42 (+0.11 to +0.73) |
-| Under 26 rivers, NL50-100 | 10,682 | +0.27 (0.00 to +0.54) |
+| 1 | Folded 80% ± 2, n 1,610 | 60% |
+| 2 | Folded 79% ± 2, n 2,474 | 60% |
+| 3 | Folded 62% ± 1, n 14,044 | 39% |
+| 4 | Folded 56% ± 1, n 18,410 | 39% |
+| 5 | Won 48%, n 1,394 | 27% |
+| 6 | Won 49%, n 2,002 | 27% |
 
-It does not work everywhere. For a regular at NL5-25:
+## By stake
 
-| | n | Gain per spot | Points of fold rate to spare |
-|---|---|---|---|
-| **Line** (flop, then turn) | | | |
-| x/x, x/x | 9,076 | +0.88 (+0.64 to +1.13) | 9.2 |
-| villain bet, villain bet | 394 | +4.29 (+1.81 to +6.77) | 8.6 |
-| villain bet, x/x | 789 | +1.66 (-0.10 to +3.42) | 5.7 |
-| x/x, hero bet | 1,210 | +0.76 (-0.10 to +1.63) | 3.0 |
-| hero bet, x/x | 3,772 | +0.21 (-0.52 to +0.93) | 0.9 |
-| x/x, villain bet | 1,346 | +0.27 (-0.77 to +1.30) | 1.0 |
-| hero bet, hero bet | 1,349 | +0.02 (-1.51 to +1.54) | 0.0 |
-| **Villain** | | | |
-| regular | 6,699 | +1.67 (+1.18 to +2.16) | 7.4 |
-| loose-passive | 2,089 | +1.30 (+0.56 to +2.03) | 6.8 |
-| under 300 hands | 8,874 | -0.16 (-0.53 to +0.21) | -0.8 |
-| **River card** | | | |
-| overcard | 1,822 | +1.87 (+1.10 to +2.65) | 9.3 |
-| completes a flush | 3,049 | +1.11 (+0.54 to +1.68) | 5.7 |
-| pairs the board | 4,721 | -0.29 (-0.87 to +0.30) | -1.3 |
-| **Pot before the bet** | | | |
-| under 6 bb | 7,064 | +0.89 (+0.73 to +1.06) | 12.6 |
-| 6-12 bb | 5,464 | +0.50 (+0.18 to +0.81) | 3.4 |
-| 12-25 bb | 3,536 | +0.53 (-0.10 to +1.15) | 1.9 |
-| over 25 bb | 2,226 | +0.86 (-0.85 to +2.56) | 1.3 |
+| # | NL5 | NL10 | NL25 | NL50 | NL100 |
+|---|---|---|---|---|---|
+| 1 | +496 (+333 to +659) | +339 (-449 to +1127) | +507 (+288 to +727) | +501 (+341 to +661) | +330 (+180 to +481) |
+| 2 | +222 (-254 to +698) | +215 (+2 to +429) | +388 (+115 to +661) | +134 (-49 to +316) | +366 (+264 to +468) |
+| 3 | +186 (+138 to +234) | +177 (+123 to +231) | +104 (+50 to +159) | +154 (+93 to +215) | +123 (+83 to +164) |
+| 4 | +147 (+104 to +191) | +114 (+61 to +166) | +49 (+3 to +95) | +129 (+91 to +166) | +108 (+74 to +141) |
+| 5 | +309 (-35 to +652) | +357 (+57 to +657) | +859 (+378 to +1341) | +856 (+485 to +1227) | +622 (+345 to +900) |
+| 6 | +436 (+110 to +762) | +593 (+121 to +1065) | +515 (+184 to +846) | +573 (+261 to +885) | +403 (+141 to +666) |
 
-## Folding to big bets
+## What loses
 
-Folding instead of calling helps the players who call too much. Those are the ones with few hands. Frequent players already pick these calls about right, at both stake levels, so there is nothing here yet for someone who plays like a regular.
+| Play | Result | n |
+|---|---|---|
+| Play 1's bet against an unknown player | -96 (-175 to -17) | 23,856 |
+| Play 2's bet against an unknown player | -124 (-205 to -44) | 21,317 |
+| Bet 41-80% with no pair and the best card against an unknown player, last | -42 (-80 to -3) | 8,445 |
+| Call second pair against a regular's 41-80% bet, after you check | -280 (-408 to -152) | 822 |
+| The same, when the regular bets first | -287 (-443 to -131) | 1,033 |
 
-| Hero | One pair, bet over 80% pot | One pair, bet over 120% pot | Second pair or worse, bet over 80% pot |
-|---|---|---|---|
-| Regular, NL5-25 | -4.42 (-6.38 to -2.45), n = 2,512 | -3.27 (-8.51 to +1.97), n = 493 | +0.05 (-2.24 to +2.34), n = 1,074 |
-| Under 300 hands, NL5-25 | +4.79 (+3.43 to +6.15), n = 3,436 | +10.03 (+7.01 to +13.04), n = 908 | +4.81 (+3.32 to +6.30), n = 1,926 |
-| 300+ rivers, NL50-100 | -3.69 (-5.74 to -1.63), n = 2,354 | +1.06 (-4.22 to +6.34), n = 509 | -1.23 (-3.55 to +1.08), n = 1,138 |
-| Under 26 rivers, NL50-100 | +6.22 (+4.59 to +7.86), n = 1,965 | +9.03 (+5.47 to +12.60), n = 545 | +5.90 (+4.07 to +7.74), n = 1,088 |
+Folding second pair or worse to a regular's overbet looks good at +834 (+324 to +1344), but 316 calls are too few.
 
-## Correction to the first report
+## What is next
 
-It sized bets by the chips put in, even when the caller had less behind, so 17% of called low-stakes overbets were really smaller bets. With effective sizes, calling an out-of-position overbet at NL5-25 with a hand that beats only bluffs costs 1.05 pots, not 1.44. The direction holds: big bets are under-bluffed at every stake. Smaller bets are close to balanced.
+The river hands in the holdout database were opened by the first seven claims. After the review these plays need about 1 million new hands for a fair test.

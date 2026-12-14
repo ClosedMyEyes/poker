@@ -1,9 +1,13 @@
-"""Turn per-hand gains into bb/100 with honest uncertainty.
+"""Turn per-hand gains into bb/100 with honest uncertainty. bb/100 is per 100 times the exact spot comes up.
 
 A play hands over one row per hand it used, with
   villain, hero  the two players (errors are clustered on both)
   value          contribution to the total gain, in bb
   is_occ         True for rows that are an occurrence of the spot
+  times          only when the occurrences themselves stay hidden: how often the spot came up, estimated. is_occ then
+                 marks the hands that show what it is worth
+  noise          only when something behind every value was learned from these rows: how much this row moved it, in bb.
+                 Counts in the range, not in the gain
   per_point      modelled plays only: bb lost if villain folded one percentage point less
 """
 import math
@@ -24,19 +28,23 @@ def _spread(x, groups):
 
 
 def summarise(rows, player_hands, level=0.95):
-    """bb/100 = total gain / hands dealt x 100."""
+    """bb100, lo, hi and se100 are per 100 times the spot comes up. A rare spot is not marked down for being rare.
+    For context, per_100 is how often it comes up in 100 hands dealt, and dealt100 is the gain per 100 hands dealt."""
     value, occ = rows["value"].to_numpy(float), rows["is_occ"].to_numpy(bool)
     groups = [pd.factorize(rows[c])[0] for c in ("villain", "hero")]
-    n, total = int(occ.sum()), value.sum()
-    var, eff = _spread(value, groups)
-    se, df = math.sqrt(var), max(eff - 1, 1)
-    per_occ = total / n if n else np.nan
-    se_occ = math.sqrt(_spread(value - np.where(occ, per_occ, 0), groups)[0]) / n if n else np.nan
+    times = rows["times"].to_numpy(float) if "times" in rows else occ.astype(float)
+    n, total, spots = int(occ.sum()), value.sum(), times.sum()
+    noise = rows["noise"].to_numpy(float) if "noise" in rows else 0
+    per_occ = total / spots if spots > 0 else np.nan
+    var, eff = _spread(value + noise - times * (per_occ if spots > 0 else 0), groups)
+    se, df = math.sqrt(var) / spots if spots > 0 else np.nan, max(eff - 1, 1)
     k, q = 100 / player_hands, student.ppf(0.5 + level / 2, df)
-    z = total / se if se > 0 else np.nan
-    out = {"n": n, "players": int(rows["villain"].nunique()), "eff_players": eff, "per_100": n * k,
-           "gain_per_occ_bb": per_occ, "se_occ": se_occ, "bb100": total * k, "lo": (total - q * se) * k,
-           "hi": (total + q * se) * k, "se100": se * k, "df": df, "p": 2 * student.sf(abs(z), df)}
+    z = per_occ / se if se > 0 else np.nan
+    var, eff_all = _spread(value + noise, groups)
+    wide = student.ppf(0.5 + level / 2, max(eff_all - 1, 1)) * math.sqrt(var)
+    out = {"n": n, "players": int(rows["villain"].nunique()), "eff_players": eff, "gain_per_occ_bb": per_occ, "se_occ": se,
+           "bb100": 100 * per_occ, "lo": 100 * (per_occ - q * se), "hi": 100 * (per_occ + q * se), "se100": 100 * se, "df": df,
+           "p": 2 * student.sf(abs(z), df), "per_100": spots * k, "dealt100": total * k, "dealt_lo": (total - wide) * k, "dealt_hi": (total + wide) * k}
     if "per_point" in rows:
         out["margin_pts"] = total / rows["per_point"].sum()
     return out

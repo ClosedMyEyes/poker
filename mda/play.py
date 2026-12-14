@@ -10,6 +10,7 @@ class Play:
                              # Rows add up: the gain of any slice is the sum of its rows.
     dims: tuple              # columns it may be sliced by
     evidence: str            # "observed" or "modelled"
+    hands: tuple = ()        # the decisions this play makes, one name per kind of hand. Two bet sizes with top pair share one
 
 
 def select(rows, flt):

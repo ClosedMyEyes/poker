@@ -1,21 +1,23 @@
 """Try to catch the method flattering its results. Uses discovery hands only.
 
     python -m mda audit money        do pots, bets, rake and winnings add up, hand by hand?
-    python -m mda audit fake         plant villains with a known fold rate in real spots: is the answer right?
+    python -m mda audit fake         deal the real river cards to villains whose answers are known: is the price right?
     python -m mda audit worthless    search and confirm when every call is break-even: how many useless claims get through?
     python -m mda audit rehearse     search and confirm when the true gains are known: are the reported numbers too high?
 """
+from itertools import product
+
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingClassifier
 
-from .cards import BOARD
+from .deal import KIND_OF, OWN
 from .explore import evaluate, scan
 from .matching import features
 from .modules import river
 from .play import seat, select
 from .registry import MIN_POWER, SHRINK
-from .stats import look_alpha, one_sided, power
+from .stats import look_alpha, one_sided, power, summarise
 
 ALPHA = look_alpha(1)
 PICKS = 10                  # claims taken forward from each search
@@ -40,47 +42,62 @@ def money(h, raw):
             "repeated_hand_numbers": int(h["hand_no"].duplicated().sum())}
 
 
-def fake(h, size="medium", repeats=20, seed=0):
-    """Two made-up pools in the real spots, so the true gain of bluffing is known:
-    one folds about as often as the real pool, one folds exactly often enough that a bluff gains nothing."""
-    rng, frac = np.random.default_rng(seed), 0.62
-    ip = h[h["actor_ip"]].reset_index(drop=True)
-    v = river.checked_to_ip(ip).assign(log_pot=np.log(ip["pot_bb"]))
-    bet = (v["bet"] & (v["size"] == size)).to_numpy()
-    air = (~v["bet"] & (v["hero_tier"] == "air")).to_numpy()
-    pot = ip["pot_bb"].to_numpy()
-    won = np.where(v["hero_won"] & v["villain_won"], 0.5, np.where(v["hero_won"], 1.0, 0.0))
-    x, cats = features(v, ["stake", "villain_pool", "hero_pool", "pot_type", "pfr", "line", "matchup", "texture", "log_pot", "spr", *BOARD])
-    kw = dict(max_iter=300, learning_rate=0.08, min_samples_leaf=60, categorical_features=cats, random_state=1)
-    folds = HistGradientBoostingClassifier(**kw).fit(x[bet], v.loc[bet, "response"] == "F").predict_proba(x)[:, 1]
-    wins = HistGradientBoostingRegressor(**kw).fit(x[air], won[air]).predict(x).clip(0, 1)
-    people, who = np.unique(ip["opp"], return_inverse=True)
+def fake(h, size="medium", hands=("air", "high_card", "weak_pair", "second_pair", "top_pair", "trips_plus"), repeats=2, seed=0):
+    """Made-up villains on the real cards, so every true gain is known. They call by how strong their hand is on that
+    board, tighter or looser by player type, on dangerous rivers and from person to person, and raise their best hands
+    and now and then nothing.
+
+    Hero's side keeps its real habits. Every hand that was checked back can also turn up as a bet, as often as the real
+    pool bets such a spot, and as much more often with a good hand as the real pool does. Hands that fold stay hidden.
+
+    Checks both sides of the bet: betting instead of checking back, and calling instead of folding. The seat that acts
+    first has more hidden hands. It gets the same kind of test on random cards in tests/test_core.py."""
+    rng, frac = np.random.default_rng(seed), {"small": 0.33, "medium": 0.62, "large": 0.95, "overbet": 1.6}[size]
+    real = river.answers(h, size)
+    lean = real.v["hero_class"].replace("air_missed_draw", "air_nothing").map(real.lean).clip(upper=40).fillna(0).to_numpy(float)
+    times = (lean / real._mean(real.spot, lean, real.check).clip(0.2) / real.weight)[real.check]          # how often each checked hand is bet instead
+    f = h[h["actor_ip"]].set_index("id_hand").loc[real.v["id_hand"][real.check]].reset_index()
+    pot, pct, spr = (f[c].to_numpy(float) for c in ("pot_bb", "opp_pct", "spr"))
+    chips, ahead = np.minimum(frac, spr) * pot, np.where(f["actor_won"] & f["opp_won"], 0.5, f["actor_won"].astype(float))
+    loose = f["opp_pool"].map({"reg": -0.05, "nit": -0.08, "loose_passive": 0.04, "unknown": 0.08, "fish": 0.12}).to_numpy()
+    scary = f["texture"].isin(["flush_completing", "straight_completing"]).to_numpy()
+    raises = np.where(pct > 0.96, 0.25, np.where(pct < 0.15, 0.03, 0.005))
+    final = pot + 2 * chips
+    folded, net = pot - river.RAKE * pot - river.jackpot(pot), pot - river.RAKE * final - river.jackpot(final)
+    paid = lambda win: np.where(win == 1, net + chips, np.where(win == 0.5, net / 2, -chips))
+    held = f["opp_class"].map(KIND_OF).to_numpy()
+    people, who = np.unique(f["opp"], return_inverse=True)
     out = []
-    for world, rate in (("folds like the real pool", folds), ("bluffing is worth nothing", (wins + frac) / (1 + frac))):
-        for _ in range(repeats):
-            f = ip.assign(rake_bb=0.0, bet_bb=np.where(bet, frac * pot, ip["bet_bb"]))
-            habit = rng.normal(0, 0.08, len(people))[who]                         # villains differ from each other
-            folded = rng.random(len(ip)) < (rate + habit).clip(0, 1)
-            f["response"] = np.where(bet, np.where(folded, "F", "C"), ip["response"])
-            win = won
-            if world == "bluffing is worth nothing":
-                win = (rng.random(len(ip)) < wins).astype(float)
-                f["actor_won"], f["opp_won"] = win > 0, win == 0
-            r = river.bluff_instead_of_check_back(f, size)
-            r["value"] += 100 * river.OWN_CARDS * r["per_point"]                  # these villains do not react to hero's cards
-            s = evaluate(r, _any_hands(), {}, "all")
-            spots = air & np.isin(ip["id_hand"], r.loc[r["is_occ"], "id_hand"])
-            due = wins if world == "bluffing is worth nothing" else win
-            truth = (pot * (rate - (1 - rate) * frac - due))[spots].mean()
-            half = (s["hi"] - s["lo"]) / 2 / s["per_100"]
-            out.append({"world": world, "truth": truth, "tool": s["gain_per_occ_bb"], "covered": abs(s["gain_per_occ_bb"] - truth) < half})
-    return pd.DataFrame(out).groupby("world").agg(repeats=("truth", "size"), true_gain=("truth", "mean"), tool_says=("tool", "mean"),
-                                                  range_holds_truth=("covered", "mean"))
-
-
-def _any_hands():
-    """Gains per spot do not need hands dealt. Any fixed number will do."""
-    return pd.DataFrame({"id_player": [0], "amt_bb": [0.1], "hands": [100_000], "vpip_n": [1], "pfr_n": [1]})
+    for k in range(repeats):
+        line = 0.62 + 0.12 * (frac - 0.6) + 0.10 * scary - loose - rng.normal(0, 0.10, len(people))[who]
+        calls = np.minimum(1 / (1 + np.exp(-(pct - line) / 0.10)), 1 - raises)
+        folds = times * (1 - calls - raises)
+        bet_gain = pd.Series((1 - calls - raises) * folded + calls * paid(ahead) + raises * -chips - ahead * folded, index=f["id_hand"])
+        i = np.repeat(np.arange(len(f)), rng.poisson(times))
+        u = rng.random(len(i))
+        answer = np.where(u < calls[i], "C", np.where(u < (calls + raises)[i], "R", "F"))
+        hidden = (answer != "C") & ~((answer == "R") & (rng.random(len(i)) < 0.5))
+        bets = f.iloc[i].reset_index(drop=True).assign(id_hand=-1 - np.arange(len(i)), bet=True, size=size, bet_bb=chips[i], response=answer, action="B",
+                                                       rake_bb=pot[i] - np.where(answer == "C", net[i], folded[i]))
+        bets.loc[hidden, ["actor_class", "opp_class", *(f"{side}_{c}" for side in ("actor", "opp") for c in OWN)]] = np.nan
+        bets.loc[hidden, [f"{side}_{c}" for side in ("actor", "opp") for c in "12"]] = 0
+        g = pd.concat([f.assign(rake_bb=pot - folded), bets], ignore_index=True)
+        for play, hand in product(("bet", "call"), hands):
+            r = (river.bet_instead_of_check if play == "bet" else river.call_instead_of_fold)(g, size, hand)
+            for pool in ("everyone", "reg", "unknown", "loose_passive", "fish"):
+                part = r if pool == "everyone" else r[r["villain_pool"] == pool]
+                s = summarise(part, 100_000)
+                if play == "bet":
+                    true = bet_gain.reindex(part.loc[part["is_occ"], "id_hand"]).mean()
+                else:
+                    mine = (held == hand) & (True if pool == "everyone" else (f["actor_pool"] == pool).to_numpy())
+                    true = (folds * paid(1 - ahead))[mine].sum() / folds[mine].sum()
+                if s["n"] >= 300:
+                    out.append({"play": play, "hand": hand, "against": pool, "n": s["n"], "truth": true, "tool": s["gain_per_occ_bb"], "half": 1.96 * s["se_occ"],
+                                "held": abs(s["gain_per_occ_bb"] - true) < 1.96 * s["se_occ"]})
+        print(f"  round {k + 1} of {repeats} done", flush=True)
+    return pd.DataFrame(out).groupby(["play", "hand", "against"], sort=False).agg(
+        rounds=("n", "size"), n=("n", "mean"), true_gain=("truth", "mean"), tool_says=("tool", "mean"), give_or_take=("half", "mean"), range_holds_truth=("held", "mean"))
 
 
 def rehearse(h, players, name="fold_one_pair", worth=True, repeats=40, seed=0, who="all"):
@@ -115,7 +132,7 @@ def rehearse(h, players, name="fold_one_pair", worth=True, repeats=40, seed=0, w
             if any(not set(v) <= set(b[d].dropna().unique()) for d, v in s["filter"].items()):
                 continue
             r = evaluate(b, players, s["filter"], who)
-            true = seat(select(b, s["filter"]), who)["true"].sum() * r["bb100"] / (r["gain_per_occ_bb"] * r["n"])
+            true = 100 * seat(select(b, s["filter"]), who)["true"].mean()
             strong = power(SHRINK * s["bb100"], s["se100"], s["n"], r["n"], ALPHA) >= MIN_POWER
             out.append({"search": s["bb100"], "confirm": r["bb100"], "count_on": r["lo"], "true": true,
                         "passed": one_sided(r, 1) < ALPHA and (strong or not worth)})

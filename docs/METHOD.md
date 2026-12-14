@@ -4,44 +4,69 @@ What a number in this repo means, what could make it too high, and what stops th
 
 ## What is measured
 
-**Gain.** Each play changes one action, such as folding where the pool called. The gain is what that change would have won in every hand where the spot came up, after rake, divided by all hands dealt, times 100.
+**Gain.** Each play changes one action, such as folding where the pool called. The gain is what that change would have won in every hand where the spot came up, after rake, per 100 times the spot came up.
 
 **Against whom.** A gain is always measured against what somebody does now. The default is a typical regular (`--seat reg`): 300+ hands, VPIP under 32 and PFR at least 0.6 of VPIP. Measured against the whole pool, plays look better than they are for anyone who already plays well.
 
 **Count on.** Every number has a 95% range. The playbook lists its low end as "count on". Plan with that one.
 
-**Observed or modelled.** Folding gains are observed: a called river bet shows both hands, so what the call lost is known. Bluffing gains are modelled: the pool checked, so the result of a bet has to come from matching spots where somebody did bet.
+**Observed or modelled.** Folding gains are observed: a called river bet shows both hands, so what the call lost is known. Betting gains are modelled: the pool checked, so nobody saw whether villain would have called.
+
+**bb/100 is about the exact spot.** +300 bb/100 means 3 bb more every time you are in that spot and make the change. How often the spot comes up is shown next to it, and never decides whether a play is kept. A spot that comes up once in 2,000 hands and wins 20 bb is a good play. When a number is per 100 hands dealt instead, it says so.
+
+## How a bet nobody made is priced
+
+When the river is checked back, both hands are shown. The result of a bet is then known except for one thing: would villain have called? That is worked out hand by hand (`mda/answers.py`).
+
+1. Villain does not know what you are about to do. So in the same spot villain holds the same hands whether you then bet or check.
+2. The chance that a hand calls is therefore how often it shows up among the callers, divided by how often it shows up when the river is checked back.
+3. Both sides have to be the same spots first. The bets are weighted until they match the checked hands on stake, player types, positions, line, earlier bet sizes, pot, stacks and what the board allows.
+4. Players bet good hands far more often than bad ones, and those good hands hold cards villain then cannot have. The real number of combinations corrects that.
+5. Every estimate is then tested against real hands, and what it gets wrong is taken out of the price.
+
+A raise counts as a lost bet, whatever you hold.
+
+**Spots where almost nobody bets are left out** (`answers.common`). Where a size is bet five times less often than usual, one real bet would have to speak for hundreds of checked hands. Most of these are leads into a player who just bet the turn. No bet counts for more than four times what the first matching step gives it.
+
+**Calling instead of folding** uses the same trick from the other side. Hands that fold are never shown, but the same hands show up in the same spots when nobody bets. Take away the ones that called or raised, and what is left folded. What a call would win comes from the bets that did get called: those show what the bettor had, and the bettor does not know your hand either.
+
+**In the other seat** some hands stay hidden after a check too, because the player in position bets and takes the pot. Every bet that did get called then stands for the ones that were not seen (`answers.stands_for`).
 
 ## What could make a number too high
 
-The evidence comes from 665,563 real heads-up rivers of the discovery database (an older extract, before rake).
+All checks use the discovery database: 15.6 million hands dealt, 588,706 heads-up rivers.
 
 | Risk | What is done about it | Evidence |
 |---|---|---|
-| The gain comes from weak players in your seat | Measured against regulars only | Folding one pair to river overbets at NL5-25 gains 10.0 bb per spot (± 3.0) with an under-300-hands player in the seat, and -3.3 (± 5.2) with a regular |
-| Bets were made in easier spots than the ones checked | Each checked spot is priced from bets with the same pot size, stacks, board, line, positions, stake and player types (`mda/matching.py`) | Made-up villains with a known fold rate: the old formula said 1.21 bb where the truth was 0.96. This one says 0.98 where the truth is 0.98, and -0.03 where it is 0 |
-| Your own cards change how often villain folds | 1.5 points are taken off the fold rate | Dealing every villain hand on real boards gives 0.7 to 1.2 points |
+| The gain comes from weak players in your seat | Measured against regulars only | It matters, in both directions. Overbetting air at a regular wins a regular 444 bb/100 in position and a typical player 289. Betting 41-80% with air at an unknown player wins 85 and 93 |
+| Bets were made in easier spots than the ones checked | Weighted to match, then corrected (steps 3 and 5) | Running again with the current code |
+| One rare bet decides the price | Spots where almost nobody bets are left out | Before that, one NL5 hand made up most of the uncertainty of small bets when acting first. Without those spots that uncertainty is half as big, and the gain against regulars is 266 bb/100 instead of 376 |
+| Good hands block the hands that would call | Step 4 | Without it, bets with made hands come out 0.2 to 0.4 bb per spot too high |
+| Players picked their bets using something the hand history does not show, such as timing or notes | Not corrected, only checked. Nobody folds the best hands, so for those the chance to call or raise has to come out at 100% | Top 10% of hands against bets in position: 105, 101, 100 and 100% for the four sizes, each ± 5 to 13. Acting first: 99, 99, 97 and 88%, and 79% for regulars against overbets. So overbets when acting first were made in easier spots than the price knows. If that goes for every calling hand, play 2 in [RIVER.md](RIVER.md) is worth about +110 instead of +283 |
+| Bets win less often when called than the price says | Not corrected, only checked. Every real bet that got called shows both hands, so the share that was ahead is known | Price minus reality per called bet: air within 0.1 bb at every size in both seats, no pair with the best card within 0.16, weak pairs within 0.32. Bets with second pair or better can be 1 to 5 bb off, so those prices are not used |
+| The model itself is wrong | A second estimate uses only money won: no cards, no model of who calls | In pots won per extra bet. Overbets: +0.21 ± 0.13 in position, +0.15 ± 0.11 acting first. Smaller bets: +0.13 ± 0.07 in position, -0.02 ± 0.05 acting first |
+| Rake | Real rake where a pot was played. 5% for bets nobody made, plus the 1 bb jackpot fee for pots of 30 bb or more | With that fee, pots, bets, rake and winnings add up in 98.6% of hands. Without it, 74.6% |
 | The stack is too short for the bet | Those hands are left out | |
-| Villains fold less to people who bluff a lot | Not corrected, only checked | Same spots, same size: 59% folds to players who bet 29% of the time, 58% to players who bet 48% |
-| The model is wrong in a way nobody thought of | A second estimate that uses only money won, no cards and no fold rates | Players who bet more often when checked to win 0.15 pots (± 0.06) more per extra bet. The model says 0.13 for no-pair hands, before the 1.5 points |
+| Villains fold less to people who bet a lot | Not corrected, only checked | Players were split in four groups by how often they overbet. In position the folds were 75.4, 75.3, 75.3 and 75.2%, acting first 70.3, 71.4, 70.0 and 72.4% |
 | Cards stay hidden when a hand loses | Nothing to correct | Both hands are known in 100% of river showdowns |
 | A few players decide the result | Ranges are clustered on villain and hero, and widen when few players carry the result (`eff_players`) | |
 | Enough searching always finds something | False discovery control in the search, then a test on hands that were not searched | 1,000 claims worth exactly nothing, the ten best of each search: 2.1% were confirmed, 2.5% is allowed |
-| The winner of a search is partly luck | Holdout numbers replace discovery numbers, and "count on" is what gets used | Planted gains: search results 25-32% too high, confirmed ones 2-10% too high. Real hands split in three parts, with the third as the truth: search 3-29% too high, confirmed anywhere from 4% too low to 19% too high, and 0-2% too high for the river bluff with a regular in the seat. "Count on" averaged 0.36 to 0.60 of the true gain |
+| The winner of a search is partly luck | Holdout numbers replace discovery numbers, and "count on" is what gets used | Planted gains: search results 25-32% too high, confirmed ones 2-10% too high |
 | The same hands get tested until something passes | See the holdout rules | |
 | Overlapping plays are added up | The exam counts each hand once | |
 
-Repeat the checks with `python -m mda audit fake`, `worthless` and `rehearse`, and `python -m mda.modules.river_checks`. `python -m mda audit money` checks that pots, bets, rake and winnings add up hand by hand.
+Repeat the checks with `python -m mda audit money`, `fake`, `worthless` and `rehearse`, and `python -m mda.modules.river_checks`.
 
 ## Holdout rules
 
-1. A claim is committed before it is tested. Edited files are refused, so a changed idea needs a new id.
-2. Hands that also exist in discovery are removed by hand number.
-3. A claim is only tested on hands that were unopened in its area when it was committed. Register every claim for an area before testing the first one. Later ideas wait for new hands.
-4. `confirm` first counts hands only. If the test has under 80% power, planning on 70% of the discovery effect, it stops without looking.
-5. Retests get stricter: look k uses alpha 0.05 / (k(k+1)). The playbook reports all looks together, not just the one that passed.
-6. Every test is logged, pass or fail. The playbook also needs a 10% false discovery rate over all claims tested.
-7. Hands dated from `exam_from` on stay closed. `python -m mda exam` opens them once, when the playbook is finished, and prices all confirmed plays as one strategy.
+1. Mark reviews the wording before a claim is committed. Each claim lists where it fails: board, action before the river, stake and player type. Spots with too few hands are left out.
+2. A claim is committed before it is tested. Edited files are refused, so a changed idea needs a new id.
+3. Hands that also exist in discovery are removed by hand number.
+4. A claim is only tested on hands that were unopened in its area when it was committed. Register every claim for an area before testing the first one. Later ideas wait for new hands.
+5. `confirm` first counts hands only. If the test has under 80% power, planning on 70% of the discovery effect, it stops without looking.
+6. Retests get stricter: look k uses alpha 0.05 / (k(k+1)). The playbook reports all looks together, not just the one that passed.
+7. Every test is logged, pass or fail. The playbook also needs a 10% false discovery rate over all claims tested.
+8. Hands dated from `exam_from` on stay closed. `python -m mda exam` opens them once, when the playbook is finished, and prices all confirmed plays as one strategy.
 
 The lock prevents accidents. It cannot stop someone from opening the holdout files directly, so don't.
 
@@ -59,14 +84,14 @@ Most hands never show their cards, so a play may only be priced in one of these 
 - That it holds on another site, or years from now. The holdout is the same site a few weeks later, with many of the same regulars.
 - That you play like the typical regular. If you already do better in a spot, you gain less.
 - That you can label a villain as well as the database can. Labels use every hand a player has, and at the table you may have fifty.
-- That regulars did not pick their bluffs using something the hand history does not show, such as timing or notes. The habit check speaks against a large effect.
+- That players never picked a bet using something the hand history does not show, such as timing or notes. The two checks above speak against a large effect.
 
 ## Names used in slices
 
 - **Hero** is you in the spot. **Villain** is the player being exploited.
 - **Line** is flop, then turn: `xx` checked through, `hero` hero bet and villain called, `villain` the reverse, `raised` any raise, `other` a third player bet. `hero-xx` means hero bet the flop and the turn was checked through.
 - **pfr** is who raised last before the flop. **matchup** is hero's position, then villain's: `BTNvBB`.
-- **Size** is the bet against the pot, counting only chips the other player could match: `small` up to 40%, `medium` 41-80%, `large` 81-120%, `overbet` above.
+- **Size** is the bet against the pot, counting only chips the other player could match: `small` up to 40%, `medium` 41-80%, `large` 81-120%, `overbet` 121-250%, `huge` above.
 - **depth** is the stack behind divided by the pot at the start of the river (`spr`). **pot_size** is that pot in big blinds.
-- **margin_pts** is how many percentage points less villains could fold before a modelled play stops paying.
+- **margin_pts** is how many percentage points less villains could fold before a bluff stops paying.
 - **Pools.** `unknown` is under 300 hands. Others use VPIP and PFR over all stakes: `fish` VPIP 40+, `nit` VPIP under 15, `reg` VPIP under 32 with PFR/VPIP of 0.6+, the rest `loose_passive`.

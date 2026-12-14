@@ -93,11 +93,11 @@ def _had_draw(hole, turn_board):
 
 
 CLASS_ORDER = [
-    "air_nothing", "air_missed_draw", "weak_pair", "second_pair", "top_pair", "overpair",
+    "air_nothing", "air_missed_draw", "high_card", "weak_pair", "second_pair", "top_pair", "overpair",
     "two_pair", "set", "trips", "straight", "flush", "full_house", "quads_plus",
 ]
 TIER = {
-    "air_nothing": "air", "air_missed_draw": "air",
+    "air_nothing": "air", "air_missed_draw": "air", "high_card": "air",
     "weak_pair": "weak_pair", "second_pair": "weak_pair",
     "top_pair": "top_pair_overpair", "overpair": "top_pair_overpair",
     "two_pair": "two_pair",
@@ -108,7 +108,8 @@ TIER_ORDER = ["air", "weak_pair", "top_pair_overpair", "two_pair", "trips_plus"]
 
 
 def classify(h1, h2, board):
-    """What the player's own hole cards make on the river. Board-only hands count as air."""
+    """What the player's own hole cards make on the river. Board-only hands count as air. "high_card" is no pair with
+    the best card that is not on the board: ace high, or king high when the board has an ace."""
     hole = [h1, h2]
     v7, vb = evaluate(hole + board), evaluate(board)
     hr = sorted([h1[0], h2[0]], reverse=True)
@@ -116,6 +117,8 @@ def classify(h1, h2, board):
     distinct = sorted({r for r, _ in board}, reverse=True)
 
     def air():
+        if v7 != vb and hr[0] == max(set(range(13)) - set(distinct)):
+            return "high_card"
         return "air_missed_draw" if _had_draw(hole, board[:4]) else "air_nothing"
 
     def pair_class(r, is_pocket):
@@ -200,6 +203,15 @@ def board_numbers(cards):
     for k, r in enumerate(-np.sort(-rank, axis=1).T, 1):
         out[f"b_rank{k}"] = r
     return pd.DataFrame(out).astype("int8")
+
+
+def board_group(b):
+    """What the whole board looks like on the river, and its highest card, in words. `b` as from board_numbers."""
+    pairs, suit, run = (b[f"b_{c}_river"] for c in ("paired", "suit", "straight"))
+    kind = np.select([pairs >= 2, (suit >= 4) | (run >= 4), (pairs == 1) & (suit == 3), pairs == 1, suit == 3],
+                     ["trips or two pair on board", "four to a flush or straight", "paired, flush possible", "paired", "flush possible"], "unpaired, no flush")
+    high = np.select([b["b_rank1"] == 12, b["b_rank1"] >= 10], ["ace high", "king or queen high"], "jack high or lower")
+    return kind, high
 
 
 BOARD = list(board_numbers([[1, 2, 3, 4, 5]]).columns)

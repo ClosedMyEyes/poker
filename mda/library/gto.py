@@ -192,9 +192,21 @@ def attach(d, key, reports):
 
 
 PRE = {"pre_btn_2.5_sb_fold_bb": ("bb vs btn raise", 2.5)}            # named before the rule: pre_<spot>_<raise size>, e.g. pre_sb_vs_btn_raise_2.5
-# A chart is held against pool decisions that faced a raise within this many bb of its size (Mark, 2026-12-15: "if its +/- .25 of a bb
-# dont sweat it"). Pool CO opens are 2.3bb only 6% of the time, 2.2 to 2.5bb about half.
+# A chart is held against pool decisions that faced a raise of about its size (Mark, 2026-12-15: "if its +/- .25 of a bb dont sweat it",
+# then "you can include 2bb CO opens in there too ... the postflop is more interesting than pre"). Pool CO opens are 2.3bb only 6% of the time.
 SIZE_WINDOW = .25
+
+
+def size_window(size):
+    """(lowest, highest) raise in bb that a chart of this size stands for. Opens: 0.25bb either way, the cutoff's 2.3bb from 2bb.
+    3-bets come in whole bb in the pool: 1bb either way from 10bb up (12 takes 11 to 13), 0.5bb below (7.5 takes 7 to 8)."""
+    if size >= 10:
+        return size - 1, size + 1
+    if size >= 5:
+        return size - .5, size + .5
+    if abs(size - 2.3) < 1e-6:
+        return 2.0, size + SIZE_WINDOW
+    return size - SIZE_WINDOW, size + SIZE_WINDOW
 
 
 def preflop_nodes():
@@ -217,7 +229,8 @@ def attach_preflop(d, size, freq):
     """Same columns as attach(). One chart has one number for all hands, so there is no flop and nothing is estimated."""
     n0 = len(d)
     if size:
-        d = d[d["faced_to_bb"].between(size - SIZE_WINDOW - 1e-3, size + SIZE_WINDOW + 1e-3)]
+        lo, hi = size_window(size)
+        d = d[d["faced_to_bb"].between(lo - 1e-3, hi + 1e-3)]
     d = d[d["action"].isin(["f", "c", "r"])].copy()
     for a, c in (("f", "fold"), ("c", "call"), ("r", "raise")):
         d["g_" + c], d["y_" + c] = freq[c], 100.0 * (d["action"] == a)

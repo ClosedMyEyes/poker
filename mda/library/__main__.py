@@ -4,6 +4,7 @@
   spots [--top 30]        the spots that hold the most money, and which of them have GTO numbers
   flags [--node TEXT]     only the cells worth reading
   bluffs [--street turn]  where a bet or raise with nothing pays by itself, and where no size does
+  plays                   the playbook: proven plays, bets with nothing priced against checking, value sizes, what is not money yet
   value [--build]         how big to bet and raise a strong hand: river bets and raises priced with shown hands, flop and turn raises, 3-bets
   look FLOP [--who fish]  everything the library knows about one flop, e.g. look T65 or look "T65 two-tone"
   page                    write the page for Mark to data/library/page/ (short list, flop lookup, what to read next)
@@ -17,7 +18,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from . import audit, bluffs, copy, value, decisions, flops, page, preflop, rank, scan, store
+from . import audit, bluffs, chain, copy, plays, value, decisions, flops, page, preflop, rank, scan, store
 
 SHOW = ["node", "who", "group", "size", "stake", "action", "n", "players", "pool", "gto", "gap", "lo", "hi", "verdict", "needs", "differs"]
 
@@ -37,6 +38,8 @@ def update(a):
     print(f"{len(spots):,} spots ranked, {len(t):,} cells judged, {int((t['verdict'] == 'GAP').sum())} gaps, {len(short)} lines on the short list, {len(changed)} verdicts changed")
     b = bluffs.save()
     print(f"{len(b)} kinds of bets and raises after the flop: {(b['verdict'] == 'pays').sum()} pay with nothing, {(b['verdict'] == 'loses').sum()} lose")
+    c = chain.save()
+    print(f"flop and turn bets with nothing against checking: {(c['verdict'] == 'pays').sum()} of {len(c)} pay")
     v, r = value.save()
     print(f"value sizes: {(v['verdict'] == 'better').sum()} river bet sizes beat 3/4 pot, {(r['verdict'] == 'better').sum()} river raise sizes beat calling")
     show(changed.head(60), store.KEY + ["n_before", "verdict_before", "n", "verdict", "gap"]) if len(changed) else None
@@ -56,6 +59,7 @@ def main():
     x.add_argument("--sizes", action="store_true", help="also per bet size")
     s.add_parser("value").add_argument("--build", action="store_true")
     s.add_parser("page")
+    s.add_parser("plays")
     s.add_parser("audit").add_argument("--rounds", type=int, default=5)
     a = p.parse_args()
     if a.cmd == "update":
@@ -68,7 +72,7 @@ def main():
         t = store.read("select * from bluffs")
         for name, x in zip(("PAYS", "NO SIZE PAYS"), bluffs.best(t[t["street"] == a.street] if a.street else t)):
             print(name)
-            show(x, ["words", "against", "size", "n", "players", "fold", "need", "bb", "lo", "hi", "risk", "older", "newer"])
+            show(x, ["words", "against", "size", "n", "players", "fold", "need", "bb", "lo", "hi", "risk", "odd_half", "even_half"])
     elif a.cmd == "value":
         bets = value.save()[0] if a.build else store.read("select * from value_bets")
         splits = store.read("select * from value_splits")
@@ -79,6 +83,22 @@ def main():
                 print(f"{'':33}skip: {value.SPLITS[k.split]} {k.value} {k.vs:+.1f} ({k.n:,} bets)")
     elif a.cmd == "page":
         page.write()
+    elif a.cmd == "plays":
+        d = page.playbook()
+        print("PROVEN (frozen, then tested on hands nobody searched; * = those hands were used before)")
+        for c, ok, star, bb, lo, hi, n, every in d["proven"]:
+            print(f"  {'passed' if ok else 'failed'}{'*' if star else ' '} {lo:+6.2f} to {hi:+6.2f} bb, {n:,} hands, once in {every:,} hands: {c}")
+        print("PRICED, WAITING FOR FRESH HANDS (bets with nothing, against checking, low end first)")
+        for w, who, st, size, pct, bb, lo, hi, n, every, chk in d["priced"][:40]:
+            print(f"  {lo:+6.2f} to {hi:+6.2f} bb  {size:9} {who:12} {n:6,} bets  spot once in {every or 0:,} hands: {w}")
+        print("VALUE SIZES THAT BEAT 3/4 POT")
+        for who, seat, g, size, more, low, n in d["value"]:
+            print(f"  {who:12} {seat:5} {g:10} {size:9} {more:+5.2f} bb (low end {low:+5.2f}), {n:,} bets")
+        for who, g, size, more, low, n in d["raises"]:
+            print(f"  {who:12} raise {g:10} {size:9} {more:+5.2f} bb over calling (low end {low:+5.2f}), {n:,} raises")
+        print("NOT MONEY YET")
+        for spot, what, now, needs in d["gaps"]:
+            print(f"  {spot}: {what} Now: {now} Needs: {needs}")
     elif a.cmd == "look":
         f = flops.table()
         hit = f[(f["flop"] == a.flop) | (f["ranks"] == a.flop) | f["flop"].str.startswith(a.flop + " ")]

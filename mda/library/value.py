@@ -14,7 +14,7 @@ e x (raise - extra rake) - (1 - e) x raise, he re-raises: the group calls or fol
 
 Flop and turn raises, and 3-bets before the flop: how often a player folds to each size and how much he puts in. Not priced.
 
-Rake is 5% of the pot plus 1 bb at 30 bb or more. A size is only "better" when it beats three quarters of the pot in both halves of the
+Rake is 5% of the pot up to the stake's cap, plus 1 bb at 30 bb or more, as measured in the hands (mda/rake.py). A size is only "better" when it beats three quarters of the pot in both halves of the
 hands (odd and even days), and when it is bigger, wins at least 5 bb back per 100 bb of extra bet at the low end of its range.
 """
 import json
@@ -27,37 +27,40 @@ import pyarrow.parquet as pq
 from mda.cards import CLASS_ORDER, board_group, board_numbers, classify, decode
 from mda.deal import HANDS, INDEX, deal
 
+from .. import rake as site
+from .. import rules
 from . import copy, decisions, store
 
 HOME = copy.HOME / "value"
-TYPE = {"fish": "fish", "loose_passive": "loose-passive", "unknown": "under 300 hands", "reg": "regulars"}
-WEAK = ("fish", "loose-passive", "under 300 hands")
+TYPE = {k: v for k, v in rules.TYPE_NAMES.items() if k != "nit"}
+WEAK = tuple(rules.TYPE_NAMES[k] for k in rules.WEAK)
 CLASSES = {"top pair": ["top_pair"], "overpair": ["overpair"], "two pair": ["two_pair"], "set": ["set"], "trips": ["trips"],
            "straight": ["straight"], "flush": ["flush"], "full house": ["full_house", "quads_plus"]}
 NUTS = {"top 3%": (97, 101), "top 3-7%": (93, 97), "top 7-15%": (85, 93), "top 15-30%": (70, 85)}
 GROUPS = list(NUTS) + list(CLASSES)
-SIZES = [0, 40, 60, 85, 115, 160, 250, 1e5], ["up to 40%", "40-60%", "60-85%", "85-115%", "115-160%", "160-250%", "over 250%"]
-RAISES = [1, 2.6, 3.6, 5, 1e5], ["under 2.6x", "2.6-3.6x", "3.6-5x", "over 5x"]
-BASE = "60-85%"
+SIZES = rules.BET_EDGES, rules.BET_NAMES                    # the shared rules (docs/RULES.md)
+RAISES = rules.RAISE_EDGES, rules.RAISE_NAMES
+BASE = rules.BASE
 STRATA = ["seat", "pot", "board", "high", "spr", "line"]
 SPLITS = {"type": "player type", "deep": "stack behind", "board": "board", "stake": "stake"}
-SWING = 5                                                   # bb back per 100 bb of extra bet
+SWING = rules.SWING                                         # bb back per 100 bb of extra bet, at the low end
 COLS = ["id_hand", "actor", "villain", "date", "family", "line", "path", "action", "pot_bb", "call_bb", "street_pot_bb", "faced_pct", "eff_bb",
         "cnt_players", "actor_type", "stake"]
 
 
-def rake(x):
-    return .05 * x + (x >= 30)
+def rake(x, stake=None, seats=None):
+    return site.rake(x, stake, seats)
 
 
-def bet_gain(e, bet, pot):
+def bet_gain(e, bet, pot, stake=None, seats=None):
     """A called river bet against checking, in bb: e is how often our hand beats his."""
-    return e * (bet - (rake(pot + 2 * bet) - rake(pot))) - (1 - e) * bet
+    return e * (bet - (rake(pot + 2 * bet, stake, seats) - rake(pot, stake, seats))) - (1 - e) * bet
 
 
-def raised_gain(e, bet, more, pot, call):
+def raised_gain(e, bet, more, pot, call, stake=None, seats=None):
     """Our bet was raised by `more`: call it, or fold and lose the bet and the pot we would have won by checking."""
-    return np.where(call, e * (bet + more - (rake(pot + 2 * bet + 2 * more) - rake(pot))) - (1 - e) * (bet + more), -bet - e * (pot - rake(pot)))
+    r = rake(pot, stake, seats)
+    return np.where(call, e * (bet + more - (rake(pot + 2 * bet + 2 * more, stake, seats) - r)) - (1 - e) * (bet + more), -bet - e * (pot - r))
 
 
 def _decisions(street, paths, extra=(), anyone=False):
@@ -109,7 +112,7 @@ def _spots(d, boards):
     d["spr"] = pd.cut(d["eff_bb"] / d["street_pot_bb"], [0, .6, 1.2, 2.5, 1e4], labels=["under 0.6", "0.6-1.2", "1.2-2.5", "over 2.5"]).astype(str)
     d["deep"] = pd.cut(d["eff_bb"] / d["street_pot_bb"], [0, 1.5, 3, 1e4], labels=["under 1.5 pots", "1.5 to 3 pots", "over 3 pots"]).astype(str)
     d["pot"] = d["family"].str.split("_").str[0]
-    d["half"] = np.where(d["date"].dt.day % 2 == 1, "odd", "even")
+    d["half"] = rules.half(d["date"])
     d["type"] = d["actor_type"].map(TYPE)
     d["who"] = np.where(d["type"] == "regulars", "regulars", "weak players")
     return d
@@ -173,8 +176,9 @@ def price_bets(d, g):
     shown = raised & d["known"].to_numpy()
     cell = pd.Series(np.where(shown, e, np.nan)).groupby([d["who"].to_numpy(), d["seat"].to_numpy(), d["size"].to_numpy()]).transform("mean").to_numpy()
     er = np.where(shown, e, cell)                           # raisers who were not shown: the shown raisers of the same type, seat and size
-    call = np.nanmean(raised_gain(er, bet, more, pot, True)[raised]) > np.nanmean(raised_gain(er, bet, more, pot, False)[raised])
-    gain = np.where(called, bet_gain(e, bet, pot), np.where(raised, raised_gain(er, bet, more, pot, call), 0.))
+    st, seats = d["stake"].to_numpy(), d["cnt_players"].to_numpy()
+    call = np.nanmean(raised_gain(er, bet, more, pot, True, st, seats)[raised]) > np.nanmean(raised_gain(er, bet, more, pot, False, st, seats)[raised])
+    gain = np.where(called, bet_gain(e, bet, pot, st, seats), np.where(raised, raised_gain(er, bet, more, pot, call, st, seats), 0.))
     keep = n > 0
     return d[keep].assign(w=n[keep], gp=100 * gain[keep] / pot[keep], e=np.where(called, e, np.nan)[keep], called=called[keep], bet=bet[keep], group=g)
 
@@ -187,8 +191,9 @@ def price_raises(d, g):
     shown = raised & d["known"].to_numpy()
     cell = pd.Series(np.where(shown, e, np.nan)).groupby(d["who"].to_numpy()).transform("mean").to_numpy()
     er = np.where(shown, e, cell)
-    call = np.nanmean(raised_gain(er, more, again, pot, True)[raised]) > np.nanmean(raised_gain(er, more, again, pot, False)[raised])
-    gain = np.where(called, bet_gain(e, more, pot), np.where(raised, raised_gain(er, more, again, pot, call), 0.))
+    st, seats = d["stake"].to_numpy(), d["cnt_players"].to_numpy()
+    call = np.nanmean(raised_gain(er, more, again, pot, True, st, seats)[raised]) > np.nanmean(raised_gain(er, more, again, pot, False, st, seats)[raised])
+    gain = np.where(called, bet_gain(e, more, pot, st, seats), np.where(raised, raised_gain(er, more, again, pot, call, st, seats), 0.))
     keep = n > 0
     return d[keep].assign(w=n[keep], gp=100 * gain[keep] / pot[keep], e=np.where(called, e, np.nan)[keep], called=called[keep], bet=more[keep],
                           seat="any", pot_after=pot[keep], group=g)
@@ -344,7 +349,7 @@ def threebets():
     x = x.loc[d.index]
     d["where"] = np.where(x[1].map(SEAT) > x[0].map(SEAT), "in position", "out of position")
     d["times"] = d["faced_to_bb"] / d["open_to"]
-    d["size"] = pd.cut(d["times"], [0, 2.7, 3.3, 3.8, 4.4, 5.2, 12], labels=["under 2.7x", "2.7-3.3x", "3.3-3.8x", "3.8-4.4x", "4.4-5.2x", "over 5.2x"]).astype(str)
+    d["size"] = pd.cut(d["times"], rules.THREEBET_EDGES[:-1] + [12], labels=rules.THREEBET_NAMES)            # over 12x is a jam, left out.astype(str)
     d["type"] = d["actor_type"].astype(str).map(TYPE)
     d["adds"] = np.where(d["action"] == "c", d["call_bb"], 0)
     g = d[d["size"] != "nan"].groupby(["where", "type", "size"]).agg(n=("action", "size"), to=("faced_to_bb", "median"), fold=("action", lambda a: 100 * (a == "f").mean()),
@@ -374,7 +379,7 @@ def best(bets):
     return pd.DataFrame(out)
 
 
-def skip(splits, row, n=300):
+def skip(splits, row, n=rules.MIN_SKIP):
     """Where the chosen size should not be used: splits with enough bets at that size where it does clearly worse than it does overall
     (by more than the split's own range), and no longer beats three quarters of the pot by enough to pay for its swings."""
     s = splits[(splits["who"] == row["who"]) & (splits["seat"] == row["seat"]) & (splits["group"] == row["group"]) & (splits["size"] == row["size"])

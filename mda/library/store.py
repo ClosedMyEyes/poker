@@ -16,6 +16,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
+from .. import rake as site
 from . import copy, decisions, flops, gto, rank, scan
 
 PATH = copy.HOME / "library.db"
@@ -51,9 +52,11 @@ def detail(name, d, actions):
 
 
 def fold_wins(d):
-    """What one more fold is worth to the player who bet, in bb: the pot with the bet in it, less 5% rake (at most 3bb, none before the flop).
+    """What one more fold is worth to the player who bet, in bb: the pot with the bet in it, less rake and jackpot fee (mda/rake.py, none
+    before the flop).
     Times the gap this is the most a fold gap can be worth to a pure bluff (at_most_bb100)."""
-    rake = 0.05 * (d["pot_bb"] - d["call_bb"]).clip(upper=60) if "flop_id" in d and d["flop_id"].nunique() > 1 else 0
+    after = "flop_id" in d and d["flop_id"].nunique() > 1
+    rake = site.rake(d["pot_bb"] - d["call_bb"], d["stake"] if "stake" in d else None, d["cnt_players"] if "cnt_players" in d else None) if after else 0
     return d["pot_bb"] - rake
 
 

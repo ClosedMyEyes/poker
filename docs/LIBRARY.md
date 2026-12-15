@@ -39,6 +39,14 @@ days) and, when bigger, wins at least 5 bb back per 100 bb of extra bet at the l
 and turn raises and 3-bets are counted, not priced: how often the player folds to each size and how much he puts in. The hand groups take
 a few minutes and are kept in data/library/value/ until the decisions change.
 
+`chain.py` prices the same bets with nothing on the flop and turn against checking instead of giving up. Checking keeps the next street:
+the hand can still bet with nothing there, so every street is worth the best of betting (and bluffing again when called and checked to)
+and checking, worked back from the river. A hand with nothing never wins at showdown here. Table `bluffs_vs_check`.
+
+`plays.py` is the playbook (`python -m mda.library plays`, and the first section of the page): plays frozen and passed on hands nobody
+searched, bets with nothing that pay against the best other option in both halves, value sizes that beat 3/4 pot, and findings that
+are not priced yet (data/library/gaps.toml, private). All prices follow docs/RULES.md.
+
 `habits.py` adds player statistics (W$SD and others) as an extra way to split any decision.
 
 ## Verdicts

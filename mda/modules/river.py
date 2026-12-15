@@ -20,6 +20,7 @@ from ..cards import BOARD, TIER, board_group, board_numbers, classify, decode, r
 from ..deal import KIND_OF, MIX, OWN, ROOM, strength
 from ..play import Play
 from ..players import pools, stake_name, stake_tier
+from .. import rake as site
 
 NAME = "river"
 TABLES = ("cash_hand_player_statistics", "cash_hand_summary", "cash_limit", "lookup_actions")
@@ -56,7 +57,8 @@ POSITION = {0: "BTN", 1: "CO", 2: "MP", 3: "EP", 8: "BB", 9: "SB"}
 # The site takes 1bb for its jackpot from every pot of 30bb or more. The winner never sees it, and PT4 does
 # not count it as rake. `python -m mda audit money` shows it: with the fee every stake adds up, without it none do.
 JACKPOT_FROM, JACKPOT_FEE = 30, 1.0
-RAKE = 0.05                                                # of the final pot, for bets nobody made. Real pots use the rake PT4 saw.
+RAKE = 0.05                                                # of the final pot, up to the stake's cap (mda/rake.py), for bets nobody made.
+                                                           # Real pots use the rake PT4 saw.
 EARLY = ["flop_bet", "turn_bet", "flop_players", "turn_players"]
 
 
@@ -250,7 +252,7 @@ def _act_first(h):
     called = checks["bet"]                                                       # with these hands hero called, so they are not what hero checks in general
     checks.loc[called, ["hero_class", *(f"hero_{c}" for c in OWN)]] = np.nan
     checks.loc[called, ["hero_1", "hero_2"]] = 0
-    checks.loc[called, "rake_bb"] = RAKE * checks["pot_bb"] + jackpot(checks["pot_bb"])
+    checks.loc[called, "rake_bb"] = site.rake(checks.loc[called, "pot_bb"], checks.loc[called, "stake"])
     return pd.concat([bets, checks.assign(bet=False, response="", size=None)], ignore_index=True)
 
 
@@ -278,8 +280,8 @@ def answers(h, size, seat="ip"):
     v["frac"] = np.where(bet, frac, np.minimum(frac[bet].mean() if bet.any() else 0.0, v["spr"]))
     chips, called, folded = v["frac"] * pot, bet & (v["response"] == "C"), bet & (v["response"] == "F")
     final = pot + 2 * chips
-    v["if_fold"] = pot - np.where(~bet | folded, v["rake_bb"], RAKE * pot + jackpot(pot))
-    net = pot - np.where(called, v["rake_bb"], RAKE * final + jackpot(final))
+    v["if_fold"] = pot - np.where(~bet | folded, v["rake_bb"], site.rake(pot, v["stake"]))
+    net = pot - np.where(called, v["rake_bb"], site.rake(final, v["stake"]))
     v["if_win"], v["if_tie"], v["if_lose"] = net + chips, net / 2, -chips
     v["pot_size"] = pd.cut(pot, POT_BINS, labels=POT_SIZES).astype(object)
     v["hero_hand"] = v["hero_class"].map(KIND_OF)

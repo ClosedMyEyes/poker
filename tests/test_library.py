@@ -98,3 +98,22 @@ def test_the_price_of_a_value_bet():
     # raised by 20 more: folding loses the bet and, when ahead, the pot we would have won by checking
     assert value.raised_gain(1., 10., 20., 20., False) == -10 - (20 - value.rake(20))
     assert value.raised_gain(0., 10., 20., 20., True) == -30
+
+
+def test_a_bet_with_nothing_is_priced_against_checking_and_bluffing_later():
+    from mda.library import chain
+    key = {"pot": "srp", "you": "raised", "seat": "last", "against": "regulars"}
+
+    def rows(n, **cols):
+        return pd.DataFrame({**key, "actor": np.arange(n) % 50, **cols})
+    # river after the turn was checked through: he checks 60%, a bet with nothing wins 0.4 of the pot on average
+    river_bets = rows(400, line="xx/xx", size="60-85%", q=.4, z=.75, called=0.)
+    river_checks = rows(500, line="xx/xx", path="", check=np.r_[np.ones(300), np.zeros(200)])
+    later, _ = chain.street_value("river", river_bets, river_checks, None)
+    assert later.loc[0, "v"] == pytest.approx(.6 * .4)
+    # turn bet: wins 0.2 of the pot now, he calls half the time, the river after a called bet is worth nothing here
+    turn_bets = rows(400, line="xx", size="60-85%", q=.2, z=.75, called=np.r_[np.ones(200), np.zeros(200)])
+    turn_checks = rows(500, line="xx", path="", check=1.)
+    _, b = chain.street_value("turn", turn_bets, turn_checks, later)
+    assert b["check_value"].iloc[0] == pytest.approx(.24)                 # checking keeps the river bluff
+    assert b["gain"].mean() == pytest.approx(.2 - .24)                     # so a bet that only makes 0.2 now loses against checking

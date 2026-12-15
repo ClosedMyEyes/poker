@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import bluffs, copy, flops, scan, store, value
+from .. import rules
+from . import bluffs, copy, flops, plays, scan, store, value
 
 OUT = copy.HOME / "page"
 WHO = ["regulars", "weak players", "fish", "loose-passive"]
@@ -56,7 +57,34 @@ def content():
     h = store.read("select * from history")                                                        # a group judged for the first time is new, not changed
     changed = int((h.duplicated(store.KEY) & (h["run"] == run["run"])).sum())
     cells = store.read("select count(*) n from (select distinct node, who, size, stake, site, level, \"group\" from scan)")["n"][0]
-    return {"at": run["at"], "hands": int(run["hands"]), "cells": int(cells), "changed": int(changed), "short": len(short), "spots": out, "next": nxt, "nothing": nothing(), "value": values()}
+    return {"at": run["at"], "hands": int(run["hands"]), "cells": int(cells), "changed": int(changed), "short": len(short), "spots": out, "next": nxt, "nothing": nothing(), "value": values(), "plays": playbook()}
+
+
+def playbook():
+    """The playbook: plays that passed a test on hands nobody searched, plays priced the shared way that wait for fresh hands, value sizes
+    that beat 3/4 pot, and findings that are not money yet (data/library/gaps.toml, private). Empty when a table is missing."""
+    import tomllib
+    r1 = lambda x: None if pd.isna(x) else round(float(x), 1)
+    once = lambda per_100: int(round(100 / per_100, -1)) if per_100 and per_100 > 0 else None
+    try:
+        dealt = plays.hands_dealt()
+        chance = pd.concat([plays.chances(s) for s in ("flop", "turn", "river")], ignore_index=True)
+        t = plays.priced(dealt, chance)
+        bets, raises = store.read("select * from value_bets"), store.read("select * from value_raises")
+    except Exception:
+        return None
+    out = {"proven": [[r.claim, bool(r.passed), bool(r.reused), r1(r.bb), r1(r.lo), r1(r.hi), int(r.n), once(r.per_100)] for r in plays.proven().itertuples()]}
+    out["priced"] = [[r.words, r.against, r.street, r.size, r1(r.pct), r1(r.bb), r1(r.lo), r1(r.hi), int(r.n), once(r.per_100), r1(r.check_bb) if r.street != "river" else 0.0]
+                     for r in t.itertuples()]
+    vb = value.best(bets)
+    vb = vb[vb["verdict"] == "better"].assign(low=lambda x: (x["vs"] - x["pm_vs"]) * x["pot"] / 100).sort_values("low", ascending=False)
+    out["value"] = [[r.who, r.seat, r.group, r.size, r1(r.vs_bb), r1(r.low), int(r.n)] for r in vb.itertuples()]
+    up = raises[raises["verdict"] == "better"].assign(more=lambda x: x["gain"] * x["pot"] / 100, low=lambda x: (x["gain"] - x["pm"]) * x["pot"] / 100)
+    up = up.sort_values("low", ascending=False).drop_duplicates(["who", "group"])
+    out["raises"] = [[r.who, r.group, r.size, r1(r.more), r1(r.low), int(r.n)] for r in up.itertuples()]
+    f = copy.HOME / "gaps.toml"
+    out["gaps"] = [[g["spot"], g["what"], g["now"], g["needs"]] for g in tomllib.loads(f.read_text(encoding="utf-8")).get("gap", [])] if f.exists() else []
+    return out
 
 
 def nothing():
@@ -101,7 +129,7 @@ def values():
     types = list(value.WEAK) + ["regulars"]
     before = before[before["n"] >= 150].assign(t=lambda t: t["type"].map(types.index), o=lambda t: t["size"].map(value.RAISES[1].index)).sort_values(["street", "t", "o"])
     out["before"] = [[r.street, r.type, r.size, int(r.n), r1(r.fold), r1(r.reraise), r1(r.now), r1(r.adds), r1(r.below_top_pair) if r.shown >= 100 else None] for r in before.itertuples()]
-    three = three[three["n"] >= 150].assign(t=lambda t: t["type"].map(types.index), o=lambda t: t["size"].map(["under 2.7x", "2.7-3.3x", "3.3-3.8x", "3.8-4.4x", "4.4-5.2x", "over 5.2x"].index))
+    three = three[three["n"] >= 150].assign(t=lambda t: t["type"].map(types.index), o=lambda t: t["size"].map(rules.THREEBET_NAMES.index))
     out["three"] = [[r.where, r.type, r.size, int(r.n), r1(r.to), r1(r.fold), r1(r.call), r1(r.fourbet), r1(r.adds)] for r in three.sort_values(["where", "t", "o"]).itertuples()]
     return out
 

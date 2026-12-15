@@ -2,7 +2,8 @@
 
 Each time someone in the pool faces a bet or raise, the library knows if he folded. From that:
   need    how often he has to fold for the bet to break even when it never wins any other way
-  bb      what such a bet makes each time, after rake (5%) and GGPoker's 1bb jackpot fee on pots of 30bb and more
+  bb      what such a bet makes each time, after rake (5% up to the stake's cap) and GGPoker's 1bb jackpot fee on pots of 30bb and
+          more, as measured in the hands (mda/rake.py)
 Every call and raise counts as losing the whole bet, so a real hand does better. It is measured against giving up. On the river that
 is what checking with nothing is worth too. On the flop and turn a check can still win sometimes, so a small plus there is no proof.
 """
@@ -12,14 +13,16 @@ import numpy as np
 import pandas as pd
 from scipy.stats import t as student
 
+from .. import rules
+from ..rake import rake
 from . import decisions, rank, store
 from .scan import bh
 
-MIN_N, MIN_STACK, MIN_SEATS = 200, 20, 4
-SIZES = [0, 40, 60, 85, 125, 1000], ["a third", "half", "three quarters", "pot", "overbet"]
-RAISES = [0, 2.6, 3.6, 20], ["small raise", "3x raise", "big raise"]
+MIN_N, MIN_STACK, MIN_SEATS = rules.MIN_SHOW, rules.PRICE_STACK, rules.PRICE_SEATS           # the shared rules (docs/RULES.md)
+SIZES = rules.BET_EDGES, rules.BET_NAMES
+RAISES = rules.RAISE_EDGES, ["raise " + n for n in rules.RAISE_NAMES]
 KEY = ["street", "pot", "you", "seat", "line", "path", "size", "against"]
-COLS = ["actor", "date", "family", "line", "path", "action", "pot_bb", "call_bb", "street_pot_bb", "faced_pct", "eff_bb", "cnt_players", "actor_type"]
+COLS = ["actor", "date", "family", "line", "path", "action", "pot_bb", "call_bb", "street_pot_bb", "faced_pct", "eff_bb", "cnt_players", "actor_type", "stake"]
 
 
 def price(d):
@@ -28,7 +31,7 @@ def price(d):
     risk = matched + d["call_bb"]
     pot = d["pot_bb"] - risk                                                             # in the middle without his chips of this street
     raked = pot + matched                                                                # his unmatched chips come back without rake
-    win = pot - .05 * raked - (raked >= 30)
+    win = pot - rake(raked, d["stake"] if "stake" in d else None, d["cnt_players"] if "cnt_players" in d else None)
     fold = d["action"] == "f"
     return d.assign(risk=risk, win=win, matched=matched, fold=fold * 1., bb=np.where(fold, win, -risk))
 
@@ -51,7 +54,7 @@ def spots(street):
     d["pct"] = np.where(raised, d["risk"] / np.maximum(d["matched"], .01), d["faced_pct"])
     d["size"] = np.where(raised, pd.cut(d["pct"], RAISES[0], labels=RAISES[1]).astype(str), pd.cut(d["pct"], SIZES[0], labels=SIZES[1]).astype(str))
     d["against"] = np.where(d["actor_type"].isin(decisions.WEAK), "weak players", np.where(d["actor_type"] == "reg", "regulars", "nits"))
-    d["newer"] = d["date"] > d["date"].median()
+    d["odd"] = rules.half(d["date"]) == "odd"
     return d[(d["size"] != "nan") & (d["against"] != "nits")]
 
 
@@ -60,7 +63,7 @@ def summary(g):
     by = miss.groupby(g["actor"].to_numpy()).sum()                                       # the same player's answers hang together
     return pd.Series({"n": n, "players": len(by), "pct": g["pct"].median(), "fold": 100 * g["fold"].mean(), "need": 100 * (g["risk"] / (g["risk"] + g["win"])).mean(),
                       "bb": g["bb"].mean(), "se": (by ** 2).sum() ** .5 / n, "risk": g["risk"].mean(),
-                      "older": g.loc[~g["newer"], "bb"].mean(), "newer": g.loc[g["newer"], "bb"].mean()})
+                      "odd_half": g.loc[g["odd"], "bb"].mean(), "even_half": g.loc[~g["odd"], "bb"].mean()})
 
 
 def table():
@@ -68,12 +71,12 @@ def table():
     for street in decisions.STREETS:
         d = spots(street)
         d = d[d.groupby(KEY)["bb"].transform("size") >= MIN_N]
-        out.append(d.groupby(KEY)[["actor", "bb", "pct", "fold", "risk", "win", "newer"]].apply(summary).reset_index())
+        out.append(d.groupby(KEY)[["actor", "bb", "pct", "fold", "risk", "win", "odd"]].apply(summary).reset_index())
     t = pd.concat(out, ignore_index=True)
     wide = student.ppf(.975, np.maximum(t["players"] - 1, 1)) * t["se"]
     t["lo"], t["hi"] = t["bb"] - wide, t["bb"] + wide
     q = bh((2 * student.sf((t["bb"] / t["se"]).abs(), np.maximum(t["players"] - 1, 1))))
-    same = np.sign(t["older"]) == np.sign(t["newer"])
+    same = np.sign(t["odd_half"]) == np.sign(t["even_half"])               # both halves: odd and even days
     t["verdict"] = np.select([(q < .05) & (t["bb"] > 0) & same, (q < .05) & (t["bb"] < 0) & same], ["pays", "loses"], "not clear")
     t["words"] = [words(r) for r in t.itertuples()]
     return t

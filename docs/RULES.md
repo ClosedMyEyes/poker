@@ -9,6 +9,10 @@ these rules (`hypotheses/*.toml`) keeps the windows it was frozen with, because 
 - **Rake** is measured from the hands (`mda/rake.py`): 5% of the pot once there is a flop, capped per pot at 10bb at NL5 and NL10, 8bb
   at NL25 and NL50 and 5bb at NL100 with five or six players dealt in (three quarters of that with four, half with three). On top,
   GGPoker takes a 1bb jackpot fee from every pot of 30bb or more. Real pots use the rake PokerTracker recorded.
+- **Whole-hand results** come from `rules.net_won()`, not PokerTracker's `amt_won` alone. In a walk at NL5 to NL50, PT4 gives the big
+  blind his own blind back on top, so the hand adds up to +1bb instead of 0 (half of all walks, about 13% of hands at NL5-NL25). Left
+  in, every player's win rate looks about 2bb per 100 hands better at NL5-NL25 and 0.8 at NL50. Flop, turn and river decisions never
+  come from walks. Found by the skeptic thread, 2026-12-15.
 - **bb/100 means per 100 times that exact spot comes up**, never per 100 hands dealt unless it says so. In words: "+361 bb/100, so
   3.61bb each time".
 - **A gap from GTO is not money.** A play counts only once it is priced in bb against the best other option in the same spot (check,

@@ -1,5 +1,7 @@
 """The shared rules (mda/rules.py) and the library code that must follow them."""
 import numpy as np
+import pandas as pd
+import pytest
 
 from mda import rake, rules
 
@@ -34,3 +36,10 @@ def test_library_uses_the_shared_rules():
     assert value.SIZES == (rules.BET_EDGES, rules.BET_NAMES) and bluffs.SIZES == (rules.BET_EDGES, rules.BET_NAMES)
     assert (bluffs.MIN_N, bluffs.MIN_STACK, bluffs.MIN_SEATS) == (rules.MIN_SHOW, rules.PRICE_STACK, rules.PRICE_SEATS)
     assert value.RAISES[1] == rules.RAISE_NAMES and value.SWING == rules.SWING and value.BASE == rules.BASE
+
+
+def test_a_walk_adds_up_to_zero():
+    seats = pd.DataFrame({"id_hand": [1, 1, 2, 2], "id_player": [7, 8, 7, 8], "amt_won": [-.05, .15, -.10, .095]})
+    hands = pd.DataFrame({"id_hand": [1, 2], "amt_rake": [0., .005], "amt_jackpot_fee": [0., 0.], "cnt_players_f": [0, 2], "str_aggressors_p": ["", "7"]})
+    won = rules.net_won(seats, hands)
+    assert won.tolist() == pytest.approx([-.05, .05, -.10, .095])           # the walk is fixed, the raised hand is left alone

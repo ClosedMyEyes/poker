@@ -70,3 +70,17 @@ def pays_for_swings(low_bb, extra_bb):
     An option that puts in no more than the base only has to be ahead at the low end."""
     low, extra = np.asarray(low_bb, float), np.asarray(extra_bb, float)
     return np.where(extra > 0, 100 * low / np.where(extra > 0, extra, 1) >= SWING, low > 0)
+
+
+def net_won(seats, hands):
+    """Each player's result for the whole hand (PT4 amt_won is net), with the walk quirk fixed. In a walk (nobody raised, no flop) at
+    NL5-NL50, PT4 gives the big blind his own blind back on top: the hand then adds up to +1bb instead of 0. That gap is taken off the
+    player who won most. Flop, turn and river decisions never come from walks, so only whole-hand and preflop results need this.
+    seats: id_hand, id_player, amt_won. hands: id_hand, amt_rake, amt_jackpot_fee, cnt_players_f, str_aggressors_p."""
+    gap = (seats.groupby("id_hand")["amt_won"].sum().rename("gap").to_frame().join(hands.set_index("id_hand")))
+    walk = (gap["cnt_players_f"] == 0) & (gap["str_aggressors_p"].astype(str).str.len() <= 1)
+    gap = (gap["gap"] + gap["amt_rake"] + gap["amt_jackpot_fee"]).where(walk, 0.)
+    won = seats["amt_won"].astype(float).copy()
+    top = seats.groupby("id_hand")["amt_won"].idxmax()                          # one row per hand: the player who won most
+    won.loc[top.to_numpy()] -= gap.reindex(top.index).fillna(0.).to_numpy()
+    return won

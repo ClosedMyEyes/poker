@@ -88,14 +88,17 @@ def main():
         print("PROVEN (frozen, then tested on hands nobody searched; * = those hands were used before)")
         for c, ok, star, bb, lo, hi, n, every in d["proven"]:
             print(f"  {'passed' if ok else 'failed'}{'*' if star else ' '} {lo:+6.2f} to {hi:+6.2f} bb, {n:,} hands, once in {every:,} hands: {c}")
-        print("PRICED, WAITING FOR FRESH HANDS (bets with nothing, against checking, low end first)")
-        for w, who, st, size, pct, bb, lo, hi, n, every, chk in d["priced"][:40]:
-            print(f"  {lo:+6.2f} to {hi:+6.2f} bb  {size:9} {who:12} {n:6,} bets  spot once in {every or 0:,} hands: {w}")
+        print("PRICED, WAITING FOR FRESH HANDS (bets with nothing, against checking; bb per 100 hands dealt at the low end, weighted by how often you hold nothing)")
+        for w, who, st, size, pct, bb, lo, hi, n, every, chk, air, money in d["priced"][:40]:
+            print(f"  {money or 0:+6.3f} bb/100  {lo:+6.2f} to {hi:+6.2f} bb  {size:9} {who:12} {n:6,} bets  once in {every or 0:,} hands, nothing {air}%: {w}")
         print("VALUE SIZES THAT BEAT 3/4 POT")
         for who, seat, g, size, more, low, n in d["value"]:
             print(f"  {who:12} {seat:5} {g:10} {size:9} {more:+5.2f} bb (low end {low:+5.2f}), {n:,} bets")
         for who, g, size, more, low, n in d["raises"]:
             print(f"  {who:12} raise {g:10} {size:9} {more:+5.2f} bb over calling (low end {low:+5.2f}), {n:,} raises")
+        t = d["together"]
+        print(f"TOGETHER: {t['total']:+.2f} bb per 100 hands dealt at the low end, against never making the plays: proven {t['proven']:+.2f}, priced bluffs {t['priced']:+.2f} "
+              f"(cut to {t['cut']:.0%}, {t['rows']} rows, river rows the proven plays cover left out). Value sizes not counted.")
         print("NOT MONEY YET")
         for spot, what, now, needs in d["gaps"]:
             print(f"  {spot}: {what} Now: {now} Needs: {needs}")

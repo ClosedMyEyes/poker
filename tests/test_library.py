@@ -117,3 +117,16 @@ def test_a_bet_with_nothing_is_priced_against_checking_and_bluffing_later():
     _, b = chain.street_value("turn", turn_bets, turn_checks, later)
     assert b["check_value"].iloc[0] == pytest.approx(.24)                 # checking keeps the river bluff
     assert b["gain"].mean() == pytest.approx(.2 - .24)                     # so a bet that only makes 0.2 now loses against checking
+
+
+def test_what_counts_as_holding_nothing():
+    from mda.library.plays import holds_nothing
+    c = lambda s: ("23456789TJQKA".index(s[0]), "cdhs".index(s[1]))
+    hand = lambda a, b, board: holds_nothing(c(a), c(b), [c(x) for x in board.split()])
+    assert hand("7c", "6d", "Kh Js 2c")                     # no pair, no draw, not the best high card
+    assert not hand("Ac", "6d", "Kh Js 2c")                 # ace high
+    assert not hand("Kc", "6d", "Kh Js 2c")                 # a pair
+    assert not hand("Qc", "Td", "Kh Js 2c")                 # open-ended straight draw
+    assert not hand("7h", "6h", "Kh Jh 2c")                 # flush draw
+    assert hand("7c", "6d", "Kh Js 2c 9s")                  # turn: still nothing
+    assert hand("7c", "6d", "Kh Js 2c 9s 3h")               # river: nothing

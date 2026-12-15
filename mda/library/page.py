@@ -69,13 +69,15 @@ def playbook():
     try:
         dealt = plays.hands_dealt()
         chance = pd.concat([plays.chances(s) for s in ("flop", "turn", "river")], ignore_index=True)
-        t = plays.priced(dealt, chance)
+        t = plays.priced(dealt, chance, plays.air_share())
         bets, raises = store.read("select * from value_bets"), store.read("select * from value_raises")
     except Exception:
         return None
-    out = {"proven": [[r.claim, bool(r.passed), bool(r.reused), r1(r.bb), r1(r.lo), r1(r.hi), int(r.n), once(r.per_100)] for r in plays.proven().itertuples()]}
-    out["priced"] = [[r.words, r.against, r.street, r.size, r1(r.pct), r1(r.bb), r1(r.lo), r1(r.hi), int(r.n), once(r.per_100), r1(r.check_bb) if r.street != "river" else 0.0]
-                     for r in t.itertuples()]
+    pr = plays.proven()
+    out = {"proven": [[r.claim, bool(r.passed), bool(r.reused), r1(r.bb), r1(r.lo), r1(r.hi), int(r.n), once(r.per_100)] for r in pr.itertuples()]}
+    out["together"] = {k: round(v, 2) if isinstance(v, float) else v for k, v in plays.together(pr, t).items()} | {"cut": plays.SEARCH_CUT}
+    out["priced"] = [[r.words, r.against, r.street, r.size, r1(r.pct), r1(r.bb), r1(r.lo), r1(r.hi), int(r.n), once(r.per_100), r1(r.check_bb) if r.street != "river" else 0.0,
+                      None if pd.isna(r.air) else round(100 * float(r.air)), None if pd.isna(r.money) else round(float(r.money), 3)] for r in t.itertuples()]
     vb = value.best(bets)
     vb = vb[vb["verdict"] == "better"].assign(low=lambda x: (x["vs"] - x["pm_vs"]) * x["pot"] / 100).sort_values("low", ascending=False)
     out["value"] = [[r.who, r.seat, r.group, r.size, r1(r.vs_bb), r1(r.low), int(r.n)] for r in vb.itertuples()]

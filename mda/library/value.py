@@ -15,7 +15,7 @@ e x (raise - extra rake) - (1 - e) x raise, he re-raises: the group calls or fol
 Flop and turn raises, and 3-bets before the flop: how often a player folds to each size and how much he puts in. Not priced.
 
 Rake is 5% of the pot plus 1 bb at 30 bb or more. A size is only "better" when it beats three quarters of the pot in both halves of the
-hands (odd and even days), and when it is bigger, wins at least 5 bb back per 100 bb of extra bet.
+hands (odd and even days), and when it is bigger, wins at least 5 bb back per 100 bb of extra bet at the low end of its range.
 """
 import json
 import sqlite3
@@ -280,7 +280,8 @@ def _verdict(t, col, base=True):
     """better: beats the base size (or calling) by more than the range, in both halves, and pays for its swings when bigger.
     swings: better but under 5 bb back per 100 bb of extra bet. worse: loses by more than the range. same: the rest."""
     up = (t["vs"] - t["pm_vs"] > 0) & (t["odd_half"] > 0) & (t["even_half"] > 0)
-    pays = (t["extra"] <= 0) | (100 * t["vs_bb"] / t["extra"].clip(lower=.01) >= SWING)
+    low = (t["vs"] - t["pm_vs"]) * t["vs_bb"] / t["vs"].where(t["vs"] != 0)          # the low end of the range, in bb
+    pays = (t["extra"] <= 0) | (100 * low / t["extra"].clip(lower=.01) >= SWING)
     v = np.select([up & pays, up, t["vs"] + t["pm_vs"] < 0], ["better", "swings", "worse"], "same")
     return np.where(t["size"] == BASE, "base", v) if base else v
 

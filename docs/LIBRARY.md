@@ -35,7 +35,7 @@ for the hand but not proof of a better play on the flop and turn, where a check 
 could hold (top 3% of hands on that board, 3-7%, 7-15%, 15-30%, and classes from top pair to full house) it counts how often they beat
 the caller's hand, and prices every bet against checking: a fold counts as nothing, a raise as folding or calling, whichever the group does
 better. Each size is compared with 3/4 pot in the same spots. A size is better only when it wins in both halves of the hands (odd and even
-days) and, when bigger, wins at least 5 bb back per 100 bb of extra bet. River raises are priced the same way against just calling. Flop
+days) and, when bigger, wins at least 5 bb back per 100 bb of extra bet at the low end of its range. River raises are priced the same way against just calling. Flop
 and turn raises and 3-bets are counted, not priced: how often the player folds to each size and how much he puts in. The hand groups take
 a few minutes and are kept in data/library/value/ until the decisions change.
 

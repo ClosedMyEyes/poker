@@ -84,7 +84,7 @@ def values():
                 x = bets[(bets["seat"] == seat) & (bets["who"] == who) & (bets["group"] == b.group)]
                 x = x.assign(o=x["size"].map(value.SIZES[1].index)).sort_values("o")
                 sk = value.skip(splits, b._asdict()) if b.verdict == "better" else splits.iloc[:0]
-                rows.append([b.group, b.size, b.verdict, r1(b.vs), r1(b.pm_vs), r1(b.vs_bb), int(b.n), r1(b.extra), r1(100 * b.vs_bb / b.extra) if b.extra > 0 else None,
+                rows.append([b.group, b.size, b.verdict, r1(b.vs), r1(b.pm_vs), r1(b.vs_bb), int(b.n), r1(b.extra), r1((b.vs - b.pm_vs) * b.pot / b.extra) if b.extra > 0 else None,
                              [[value.SPLITS[k.split], k.value, r1(k.vs), int(k.n)] for k in sk.itertuples()], sizes(x),
                              [s.size for s in x.itertuples() if s.verdict == "swings"]])
             out["bets"].setdefault(seat, {})[who] = rows
@@ -95,7 +95,7 @@ def values():
             x = x.assign(o=x["size"].map(value.RAISES[1].index)).sort_values("o")
             up = x[x["verdict"] == "better"]
             b = up.loc[up["bb"].idxmax()] if len(up) else None
-            top = [None] * 6 if b is None else [b["size"], r1(b["gain"]), r1(b["pm"]), r1(b["bb"]), int(b["n"]), r1(100 * b["bb"] / b["extra"])]
+            top = [None] * 6 if b is None else [b["size"], r1(b["gain"]), r1(b["pm"]), r1(b["bb"]), int(b["n"]), r1((b["gain"] - b["pm"]) * b["pot"] / b["extra"])]
             rows.append([g, *top, sizes(x)])
         out["raises"][who] = rows
     types = list(value.WEAK) + ["regulars"]

@@ -192,6 +192,9 @@ def attach(d, key, reports):
 
 
 PRE = {"pre_btn_2.5_sb_fold_bb": ("bb vs btn raise", 2.5)}            # named before the rule: pre_<spot>_<raise size>, e.g. pre_sb_vs_btn_raise_2.5
+# A chart is held against pool decisions that faced a raise within this many bb of its size (Mark, 2026-12-15: "if its +/- .25 of a bb
+# dont sweat it"). Pool CO opens are 2.3bb only 6% of the time, 2.2 to 2.5bb about half.
+SIZE_WINDOW = .25
 
 
 def preflop_nodes():
@@ -214,7 +217,7 @@ def attach_preflop(d, size, freq):
     """Same columns as attach(). One chart has one number for all hands, so there is no flop and nothing is estimated."""
     n0 = len(d)
     if size:
-        d = d[d["faced_to_bb"].between(size - .05, size + .05)]
+        d = d[d["faced_to_bb"].between(size - SIZE_WINDOW - 1e-3, size + SIZE_WINDOW + 1e-3)]
     d = d[d["action"].isin(["f", "c", "r"])].copy()
     for a, c in (("f", "fold"), ("c", "call"), ("r", "raise")):
         d["g_" + c], d["y_" + c] = freq[c], 100.0 * (d["action"] == a)

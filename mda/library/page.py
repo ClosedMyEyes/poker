@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import bluffs, copy, flops, scan, store
+from . import bluffs, copy, flops, scan, store, value
 
 OUT = copy.HOME / "page"
 WHO = ["regulars", "weak players", "fish", "loose-passive"]
@@ -56,7 +56,7 @@ def content():
     h = store.read("select * from history")                                                        # a group judged for the first time is new, not changed
     changed = int((h.duplicated(store.KEY) & (h["run"] == run["run"])).sum())
     cells = store.read("select count(*) n from (select distinct node, who, size, stake, site, level, \"group\" from scan)")["n"][0]
-    return {"at": run["at"], "hands": int(run["hands"]), "cells": int(cells), "changed": int(changed), "short": len(short), "spots": out, "next": nxt, "nothing": nothing()}
+    return {"at": run["at"], "hands": int(run["hands"]), "cells": int(cells), "changed": int(changed), "short": len(short), "spots": out, "next": nxt, "nothing": nothing(), "value": values()}
 
 
 def nothing():
@@ -64,6 +64,46 @@ def nothing():
     t = store.read("select * from bluffs")
     row = lambda r: [r.words, r.against, r.size, round(r.pct, 1), int(r.n), round(r.fold, 1), round(r.need, 1), *(round(x, 1) for x in (r.bb, r.lo, r.hi))]
     return {s: [[row(r) for r in x[x["street"] == s].itertuples()] for x in bluffs.best(t)] for s in ("river", "turn", "flop")}
+
+
+def values():
+    """Value sizes: the river bet to use per seat, player type and group of hands, with every size and where to skip it; river raises;
+    what weak players put in when raised on the flop and turn and when 3-bet. Empty when `value` has not been saved yet."""
+    try:
+        bets, splits, raises = (store.read(f"select * from {t}") for t in ("value_bets", "value_splits", "value_raises"))
+        before, three = store.read("select * from value_raises_before"), store.read("select * from value_3bets")
+    except Exception:
+        return None
+    r1 = lambda x: None if pd.isna(x) else round(float(x), 1)
+    sizes = lambda x: [[s.size, r1(s.vs if "vs" in x else s.gain), r1(s.pm_vs if "vs" in x else s.pm), s.verdict, int(s.n)] for s in x.itertuples() if s.n >= 150]
+    out = {"bets": {}, "raises": {}}
+    for seat in ("last", "first"):
+        for who in ("weak players", "regulars"):
+            rows = []
+            for b in value.best(bets[(bets["seat"] == seat) & (bets["who"] == who)]).itertuples():
+                x = bets[(bets["seat"] == seat) & (bets["who"] == who) & (bets["group"] == b.group)]
+                x = x.assign(o=x["size"].map(value.SIZES[1].index)).sort_values("o")
+                sk = value.skip(splits, b._asdict()) if b.verdict == "better" else splits.iloc[:0]
+                rows.append([b.group, b.size, b.verdict, r1(b.vs), r1(b.pm_vs), r1(b.vs_bb), int(b.n), r1(b.extra), r1(100 * b.vs_bb / b.extra) if b.extra > 0 else None,
+                             [[value.SPLITS[k.split], k.value, r1(k.vs), int(k.n)] for k in sk.itertuples()], sizes(x),
+                             [s.size for s in x.itertuples() if s.verdict == "swings"]])
+            out["bets"].setdefault(seat, {})[who] = rows
+    for who in ("weak players", "regulars"):
+        rows = []
+        for g in value.GROUPS:
+            x = raises[(raises["who"] == who) & (raises["group"] == g)]
+            x = x.assign(o=x["size"].map(value.RAISES[1].index)).sort_values("o")
+            up = x[x["verdict"] == "better"]
+            b = up.loc[up["bb"].idxmax()] if len(up) else None
+            top = [None] * 6 if b is None else [b["size"], r1(b["gain"]), r1(b["pm"]), r1(b["bb"]), int(b["n"]), r1(100 * b["bb"] / b["extra"])]
+            rows.append([g, *top, sizes(x)])
+        out["raises"][who] = rows
+    types = list(value.WEAK) + ["regulars"]
+    before = before[before["n"] >= 150].assign(t=lambda t: t["type"].map(types.index), o=lambda t: t["size"].map(value.RAISES[1].index)).sort_values(["street", "t", "o"])
+    out["before"] = [[r.street, r.type, r.size, int(r.n), r1(r.fold), r1(r.reraise), r1(r.now), r1(r.adds), r1(r.below_top_pair) if r.shown >= 100 else None] for r in before.itertuples()]
+    three = three[three["n"] >= 150].assign(t=lambda t: t["type"].map(types.index), o=lambda t: t["size"].map(["under 2.7x", "2.7-3.3x", "3.3-3.8x", "3.8-4.4x", "4.4-5.2x", "over 5.2x"].index))
+    out["three"] = [[r.where, r.type, r.size, int(r.n), r1(r.to), r1(r.fold), r1(r.call), r1(r.fourbet), r1(r.adds)] for r in three.sort_values(["where", "t", "o"]).itertuples()]
+    return out
 
 
 def lookup():

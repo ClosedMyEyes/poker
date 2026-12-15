@@ -28,6 +28,7 @@ section+section{border-top:1px solid var(--line)}
 .row.top{border-top:3px solid var(--ink)}.row.top h4{font-size:17px}.row b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .row em{font-style:normal;color:var(--soft);font-size:14px;font-weight:400}.row small{grid-column:1/-1;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
 .row.dim .dot,.row.dim .gap{opacity:.45}
+.row small.sz{margin-top:2px}
 button,select,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:6px;min-height:44px;padding:0 14px}
 button{cursor:pointer;font-weight:600}:is(button,select,input,a,summary):focus-visible{outline:3px solid var(--weak);outline-offset:2px}
 form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0}label{font-size:14px;font-weight:600;display:grid;gap:4px}#f-ranks{width:7em;text-transform:uppercase}
@@ -47,12 +48,15 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 <div id="spots"></div>
 <section class="band" id="nothing"><div class="in"><h2>Betting with nothing</h2><p>How often the pool folds to a bet or raise, against how often it has to for a bluff to break even. The result is in big blinds each time, after rake, when the bet never wins any other way. On the flop and turn it is compared with giving up, and a check there can still win sometimes.</p>
 <div class="key"><span><i class="reg"></i>Regulars</span><span><i class="weak"></i>Weak players</span><span><i class="g"></i>Folds needed</span></div><div id="bl"></div></div></section>
+<section class="band" id="value"><div class="in"><h2>Value sizes</h2><p>How big to bet and raise a strong hand. The river caller is always shown, so each bet is priced against checking with every hand you could hold there. Each size is compared with 3/4 pot in the same spots, in % of the pot. A size only counts as better when it wins in both halves of the hands, and a bigger size has to win at least 5 bb back for every 100 bb of extra bet.</p>
+<div class="key"><span><i class="weak"></i>Weak players (fish, loose-passive, under 300 hands)</span><span><i class="reg"></i>Regulars</span></div><div id="vb"></div></div></section>
 <section class="band" id="next"><div class="in"><h2>Which GTO numbers to read next</h2><p>Spots ranked by how often they come up times the size of the pot, as a share of all the money in play. Red means the library already has GTO numbers for it.</p><div class="cols" id="nx"></div></div></section>
 <section class="band"><div class="in"><h2>How to read this</h2>
 <dl><dt>This shows where to look, not what earns</dt><dd>A gap says the pool is not at GTO. A play built on it still has to be priced and pass the test on unseen hands.</dd>
 <dt>Trust the direction more than the size</dt><dd>Gaps found in the older half of the hands all pointed the same way in the newer half, but were 56 to 90% as big. The smaller the number of hands, the more a gap shrinks.</dd>
 <dt>Overall first, then the exceptions</dt><dd>A line under the overall line is only there because it says something new: the gap is stronger there, smaller, gone, or goes the other way.</dd>
 <dt>"Extra for a bluff"</dt><dd>What a bluff with nothing earns more than it would against GTO, in big blinds per 100 times you make it. It is the most the gap can be worth, before anything that happens on later streets.</dd>
+<dt>Value sizes are priced, bluffs are priced, gaps are not</dt><dd>The value and bluff sections count the chips each size wins after rake. A fold counts as nothing won over checking, so a bet that makes a better hand fold is worth a little more than shown.</dd>
 <dt>No spot is ever closed</dt><dd>Each group of flops, player type and bet size has its own verdict with its own number of hands. "Not enough hands" is judged again every time hands are added.</dd></dl></div></section>
 </main>
 <script>{
@@ -74,6 +78,25 @@ blist=l=>l.slice(0,5).map(brow).join('')+(l.length>5?`<div hidden>${l.slice(5).m
 $('#bl').innerHTML=Object.entries(D.nothing).map(([s,[g,b]])=>`<h3>${cap(s)}</h3><div class="cols"><div><h4>Pays</h4>${blist(g)}</div><div><h4>No size pays</h4>${blist(b)}</div></div>`).join('');
 $('#bl').addEventListener('click',e=>{if(e.target.matches('.more')){e.target.previousElementSibling.hidden=false;e.target.remove()}});
 $('#spots').addEventListener('click',e=>{if(e.target.matches('.more')){e.target.previousElementSibling.hidden=false;e.target.remove()}});
+const V=D.value,SZ={'up to 40%':'up to 40% of the pot','40-60%':'40 to 60% of the pot','60-85%':'3/4 pot','85-115%':'about pot','115-160%':'1.15 to 1.6x pot','160-250%':'1.6 to 2.5x pot','over 250%':'over 2.5x pot','under 2.6x':'under 2.6x the bet','2.6-3.6x':'2.6 to 3.6x the bet','3.6-5x':'3.6 to 5x the bet','over 5x':'over 5x the bet','under 2.7x':'under 2.7x','2.7-3.3x':'2.7 to 3.3x','3.3-3.8x':'3.3 to 3.8x','3.8-4.4x':'3.8 to 4.4x','4.4-5.2x':'4.4 to 5.2x','over 5.2x':'over 5.2x'},
+GR=g=>({'top 3%':'Top 3% of hands (the nuts or close)','top 3-7%':'Top 3 to 7% of hands','top 7-15%':'Top 7 to 15% of hands','top 15-30%':'Top 15 to 30% of hands'})[g]||cap(g),
+strip=l=>l.map(([z,v,p,k])=>`${SZ[z]}: ${k=='base'?'the base':S(v)+' ±'+p}`).join(' · '),
+more=(l,f,k)=>l.slice(0,k).map(f).join('')+(l.length>k?`<div hidden>${l.slice(k).map(f).join('')}</div><button type="button" class="more">Show the ${l.length-k} classes of hand</button>`:''),
+vrow=([g,z,k,v,p,bb,n,ex,per,sk,l,sw])=>{const swing=sw.length?` ${sw.map(x=>SZ[x]).join(' and ')} won more, but not enough for the swings.`:'';
+const t=k=='better'?`${S(v)}% of the pot over 3/4 (±${p}), ${S(bb)} bb each time, ${N(n)} bets.${per!=null?` Wins ${per} bb back per 100 bb of extra bet.`:''}${swing}`:`No size beats it in both halves of the hands.${swing}`,
+skip=sk.length?` Skip it when the ${sk.map(([a,b,c,m])=>`${a} is ${b} (${S(c)}, ${N(m)} bets)`).join('; or the ')}.`:'';
+return `<div class="row"><h4>${E(GR(g))}</h4><b>${E(k=='better'?'Bet '+SZ[z]:'Bet 3/4 pot')}</b><small>${E(t+skip)}</small><small class="sz">${E(strip(l))}</small></div>`},
+rrow=([g,z,v,p,bb,n,per,l])=>`<div class="row"><h4>${E(GR(g))}</h4><b>${E(z?'Raise to '+SZ[z]:'Just call')}</b><small>${E(z?`${S(v)}% of the pot over calling (±${p}), ${S(bb)} bb each time, ${N(n)} raises. Wins ${per} bb back per 100 bb of extra.`:'No raise size beats calling in both halves of the hands.')}</small><small class="sz">${E(strip(l))}</small></div>`,
+tb=(c,h,rows)=>`<table class="stack"><caption>${E(c)}</caption><thead><tr>${h.map(x=>`<th>${E(x)}`).join('')}</thead><tbody>${rows.map(r=>`<tr>${r.map((x,i)=>`<td data-l="${E(h[i])}">${E(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
+side=(w,body)=>`<div><div class="key"><span><i class="${w=='regulars'?'reg':'weak'}"></i><strong>${cap(w)}</strong></span></div>${body}</div>`;
+$('#vb').innerHTML=!V?'<p class="soft">Not built yet. Run python -m mda.library value.</p>':
+[['last','River bets when you are last to act'],['first','River bets when you bet first']].map(([s,t])=>`<h3>${t}</h3><div class="cols">${['weak players','regulars'].map(w=>side(w,more(V.bets[s][w],vrow,4))).join('')}</div>`).join('')+
+`<h3>Raising a river bet</h3><p class="soft">Compared with just calling. When he re-raises, the hand calls or folds, whichever does better.</p><div class="cols">${['weak players','regulars'].map(w=>side(w,more(V.raises[w],rrow,4))).join('')}</div>`+
+`<h3>Raising a flop or turn bet</h3><p class="soft">What the bettor does next, not yet priced. "Puts in" is % of the pot before the raise: right away, and by the end of the hand. The calls are the ones that were shown.</p>`+
+['flop','turn'].map(st=>tb(`${cap(st)}`,['Player','Raise to','Folds','Re-raises','Puts in now','Puts in by the end','Calls with less than top pair','Raises'],V.before.filter(r=>r[0]==st).map(r=>[cap(r[1]),SZ[r[2]],r[4]+'%',r[5]+'%',r[6]+'%',r[7]+'%',r[8]==null?'too few shown':r[8]+'%',N(r[3])]))).join('')+
+`<h3>3-bets for value</h3><p class="soft">How the opener answers, by the size of the 3-bet in times his open. Chips before the flop only.</p>`+
+[['out of position','From the blinds'],['in position','In position']].map(([k,t])=>tb(t,['Opener','3-bet to','Median 3-bet','Folds','Calls','4-bets','Puts in','3-bets'],V.three.filter(r=>r[0]==k).map(r=>[cap(r[1]),SZ[r[2]]+' the open',r[4]+' bb',r[5]+'%',r[6]+'%',r[7]+'%',r[8]+' bb on average',N(r[3])]))).join('');
+$('#vb').addEventListener('click',e=>{if(e.target.matches('.more')){e.target.previousElementSibling.hidden=false;e.target.remove()}});
 $('#nx').innerHTML=[['Before the flop: one chart each',D.next.before],['After the flop: one report on 184 flops each',D.next.after]].map(([t,l])=>{const m=Math.max(...l.map(x=>x.share));return `<div><h3>${t}</h3>${l.map(x=>`<div class="next${x.gto?' have':''}"><span>${E(x.spot.replace('Preflop: ',''))}${x.gto?' (have it)':''}</span><b>${x.share.toFixed(2)}%</b><i style="width:${100*x.share/m}%"></i></div>`).join('')}</div>`}).join('');
 let L,F;
 const look=()=>{if(!L)return;const r=$('#f-ranks').value.toUpperCase().replace(/10/g,'T').split('').sort((a,b)=>'AKQJT98765432'.indexOf(a)-'AKQJT98765432'.indexOf(b)).join(''),f=F.get(r+' '+$('#f-suits').value),w=+$('#f-who').value;

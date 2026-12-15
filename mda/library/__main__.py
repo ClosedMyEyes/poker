@@ -4,6 +4,7 @@
   spots [--top 30]        the spots that hold the most money, and which of them have GTO numbers
   flags [--node TEXT]     only the cells worth reading
   bluffs [--street turn]  where a bet or raise with nothing pays by itself, and where no size does
+  value [--build]         how big to bet and raise a strong hand: river bets and raises priced with shown hands, flop and turn raises, 3-bets
   look FLOP [--who fish]  everything the library knows about one flop, e.g. look T65 or look "T65 two-tone"
   page                    write the page for Mark to data/library/page/ (short list, flop lookup, what to read next)
   audit                   false flags among players who play exactly GTO, planted leaks, and old hands against new hands
@@ -16,7 +17,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from . import audit, bluffs, copy, decisions, flops, page, preflop, rank, scan, store
+from . import audit, bluffs, copy, value, decisions, flops, page, preflop, rank, scan, store
 
 SHOW = ["node", "who", "group", "size", "stake", "action", "n", "players", "pool", "gto", "gap", "lo", "hi", "verdict", "needs", "differs"]
 
@@ -36,6 +37,8 @@ def update(a):
     print(f"{len(spots):,} spots ranked, {len(t):,} cells judged, {int((t['verdict'] == 'GAP').sum())} gaps, {len(short)} lines on the short list, {len(changed)} verdicts changed")
     b = bluffs.save()
     print(f"{len(b)} kinds of bets and raises after the flop: {(b['verdict'] == 'pays').sum()} pay with nothing, {(b['verdict'] == 'loses').sum()} lose")
+    v, r = value.save()
+    print(f"value sizes: {(v['verdict'] == 'better').sum()} river bet sizes beat 3/4 pot, {(r['verdict'] == 'better').sum()} river raise sizes beat calling")
     show(changed.head(60), store.KEY + ["n_before", "verdict_before", "n", "verdict", "gap"]) if len(changed) else None
 
 
@@ -51,6 +54,7 @@ def main():
     x.add_argument("flop")
     x.add_argument("--who")
     x.add_argument("--sizes", action="store_true", help="also per bet size")
+    s.add_parser("value").add_argument("--build", action="store_true")
     s.add_parser("page")
     s.add_parser("audit").add_argument("--rounds", type=int, default=5)
     a = p.parse_args()
@@ -65,6 +69,14 @@ def main():
         for name, x in zip(("PAYS", "NO SIZE PAYS"), bluffs.best(t[t["street"] == a.street] if a.street else t)):
             print(name)
             show(x, ["words", "against", "size", "n", "players", "fold", "need", "bb", "lo", "hi", "risk", "older", "newer"])
+    elif a.cmd == "value":
+        bets = value.save()[0] if a.build else store.read("select * from value_bets")
+        splits = store.read("select * from value_splits")
+        for r in value.best(bets).itertuples():
+            words = f"{r.size} {r.vs:+.1f}% of the pot over 3/4 (+-{r.pm_vs:.1f}), {r.vs_bb:+.2f} bb, {r.n:,} bets" if r.verdict == "better" else "3/4 pot, no size better"
+            print(f"{r.who:13} {r.seat:6} {r.group:11} {words}")
+            for k in value.skip(splits, r._asdict()).itertuples() if r.verdict == "better" else ():
+                print(f"{'':33}skip: {value.SPLITS[k.split]} {k.value} {k.vs:+.1f} ({k.n:,} bets)")
     elif a.cmd == "page":
         page.write()
     elif a.cmd == "look":

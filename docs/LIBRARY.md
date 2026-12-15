@@ -7,6 +7,7 @@ python -m mda.library update            # fetch new search hands, rank every spo
 python -m mda.library flags             # only the lines worth reading
 python -m mda.library look "T65 two-tone" --who fish
 python -m mda.library bluffs --street turn  # where a bet or raise with nothing pays by itself, and where no size does
+python -m mda.library value --build         # how big to bet and raise a strong hand, by player type
 python -m mda.library spots --top 50    # the spots that hold the most money, and which have GTO numbers
 python -m mda.library audit             # tests of the method itself
 ```
@@ -29,6 +30,14 @@ to be priced and then pass the holdout test in [METHOD.md](METHOD.md).
 `bluffs.py` needs no GTO numbers. For every kind of heads-up spot after the flop it compares how often the pool folds to a bet or raise
 with how often it has to for a bet with nothing to break even, after rake. It is measured against giving up: exact on the river, a floor
 for the hand but not proof of a better play on the flop and turn, where a check can still win.
+
+`value.py` also needs no GTO numbers. On the river the player who calls a bet is always shown, so for each group of hands the bettor
+could hold (top 3% of hands on that board, 3-7%, 7-15%, 15-30%, and classes from top pair to full house) it counts how often they beat
+the caller's hand, and prices every bet against checking: a fold counts as nothing, a raise as folding or calling, whichever the group does
+better. Each size is compared with 3/4 pot in the same spots. A size is better only when it wins in both halves of the hands (odd and even
+days) and, when bigger, wins at least 5 bb back per 100 bb of extra bet. River raises are priced the same way against just calling. Flop
+and turn raises and 3-bets are counted, not priced: how often the player folds to each size and how much he puts in. The hand groups take
+a few minutes and are kept in data/library/value/ until the decisions change.
 
 `habits.py` adds player statistics (W$SD and others) as an extra way to split any decision.
 

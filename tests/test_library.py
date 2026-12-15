@@ -87,3 +87,14 @@ def test_small_samples_are_pulled_to_the_average():
     t = pd.DataFrame({"n": n, "hits": rng.binomial(n, np.clip(rng.normal(.5, .05, 3000), 0, 1))})
     mean, weight = habits.prior(t)
     assert mean == pytest.approx(.5, abs=.01) and weight == pytest.approx(.25 / .05 ** 2 - 1, rel=.2)
+
+
+def test_the_price_of_a_value_bet():
+    from mda.library import value
+    assert value.rake(10) == .5 and value.rake(30) == 2.5
+    # a 10 bb bet into 20 bb, called: always ahead wins the bet less the extra rake, always behind loses it
+    assert value.bet_gain(1., 10., 20.) == 10 - (value.rake(40) - value.rake(20))
+    assert value.bet_gain(0., 10., 20.) == -10
+    # raised by 20 more: folding loses the bet and, when ahead, the pot we would have won by checking
+    assert value.raised_gain(1., 10., 20., 20., False) == -10 - (20 - value.rake(20))
+    assert value.raised_gain(0., 10., 20., 20., True) == -30

@@ -199,7 +199,10 @@ SIZE_WINDOW = .25
 
 def size_window(size):
     """(lowest, highest) raise in bb that a chart of this size stands for. Opens: 0.25bb either way, the cutoff's 2.3bb from 2bb.
-    3-bets come in whole bb in the pool: 1bb either way from 10bb up (12 takes 11 to 13), 0.5bb below (7.5 takes 7 to 8)."""
+    3-bets come in whole bb in the pool: 1bb either way from 10bb up (12 takes 11 to 13), 0.5bb below (7.5 takes 7 to 8).
+    4-bets (18bb and up) spread over 20 to 26bb: 3bb either way (26 takes 23 to 29), else a chart sees under 1,000 decisions."""
+    if size >= 18:
+        return size - 3, size + 3
     if size >= 10:
         return size - 1, size + 1
     if size >= 5:

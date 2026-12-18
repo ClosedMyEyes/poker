@@ -46,7 +46,8 @@ leaves a sizing tell they could use.
   over 95%, the points between the solver's 33, 50, 75 and 125%). That is a matching rule, not a pricing window, so it may cut across
   the windows above.
 - Against a GTO Wizard size before the flop see `gto.size_window()`: opens 0.25bb
-  either way (the CO 2.3bb chart takes 2bb to 2.55bb), 3-bets 1bb either way from 10bb up and 0.5bb below.
+  either way (the CO 2.3bb chart takes 2bb to 2.55bb), 3-bets 1bb either way from 10bb up and 0.5bb below,
+  4-bets (18bb and up) 3bb either way.
 - Sizes are compared in the same spots: same seat, pot type, line, board group, high card and stack to pot.
 
 ## Which hands
